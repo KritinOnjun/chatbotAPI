@@ -1,0 +1,22 @@
+langchain
+langchain-core
+langchain-community
+langchain-chroma
+langchain-google-genai
+
+chromadb
+pandas
+jq
+
+# Web API layer (api.py) so the chat widget can talk to the chatbot
+fastapi
+uvicorn[standard]
+
+# For Excel data source (preprocess_data.py DATA_SOURCE_TYPE = "excel")
+openpyxl
+
+# For SQL data source (preprocess_data.py DATA_SOURCE_TYPE = "sql")
+SQLAlchemy
+# Add the driver for your specific database, e.g.:
+# psycopg2-binary   # PostgreSQL
+# pymysql           # MySQL

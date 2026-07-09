@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<!--
+================================================================================
+  Q-VIRA / Mr.Q  —  Chat widget  (single-file build)
+================================================================================
+  A self-contained floating chat widget: a launcher button that opens a panel
+  with a welcome screen, a live chat (wired to the FastAPI backend in api.py),
+  an end-chat confirmation, and a post-chat feedback survey.
+
+  WHERE TO EDIT THE COMMON THINGS
+  -------------------------------------------------------------------------
+  • Backend URL / on/off ....... JS  §1  CONFIG        (API_BASE, USE_BACKEND)
+  • Brand colour & fonts ....... CSS §1  DESIGN TOKENS (--brand, --font)
+  • Greeting bubbles ........... JS  §7  START SESSION
+  • Quick-reply chips .......... JS  §3  STATE         (TOPICS array)
+  • Remove the demo webpage .... delete CSS §3 + HTML §1  (both marked DEMO)
+
+  SECTION MAP
+  -------------------------------------------------------------------------
+  CSS   §1  Design tokens              HTML  §1  Demo backdrop (removable)
+        §2  Base / reset                     §2  Floating button (FAB)
+        §3  Demo backdrop (removable)        §3  Panel: welcome view
+        §4  Floating button (FAB)            §4  Panel: chat view
+        §5  Panel shell + header
+        §6  Welcome view              JS    §1  Config (backend)
+        §7  Chat: messages & bubbles        §2  Element references
+        §8  Quick-reply chips               §3  State
+        §9  System + feedback survey        §4  Session / backend helpers
+        §10 Composer                        §5  Panel open / close
+        §11 Survey footer                   §6  Event wiring
+        §12 Typing indicator                §7  Start session + greeting
+        §13 End-chat modal                  §8  Message rendering helpers
+        §14 Responsive + motion             §9  Response engine
+                                            §10 Send handling
+                                            §11 End chat + feedback survey
+================================================================================
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mr.Q — Chat Widget</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  /* ==========================================================================
+     §1 · DESIGN TOKENS   (brand colour, fonts — edit here to re-theme)
+     ========================================================================== */
+  :root{
+    --ikea-yellow:#FFDB00;
+    --ikea-yellow-deep:#F5C400;
+    --ikea-blue:#0058A3;
+    --brand:#43B680;
+    --brand-deep:#379A6D;
+    --ink:#111418;
+    --ink-soft:#484848;
+    --line:#DFDFDF;
+    --bubble-line:#E4E4E4;
+    --chip:#F0F0F0;
+    --chip-hover:#E6E6E6;
+    --panel-shadow:0 12px 40px rgba(0,0,0,.22);
+    --font: "Noto Sans", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  }
+
+  /* ==========================================================================
+     §2 · BASE / RESET
+     ========================================================================== */
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:var(--font);
+    color:var(--ink);
+    background:#fff;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ==========================================================================
+     §3 · DEMO BACKDROP   (the fake storefront — DELETE this whole block for
+                           production; it only gives the widget a background)
+     ========================================================================== */
+  .page{max-width:960px;margin:0 auto;padding:28px 20px 120px;}
+  .brandbar{display:flex;align-items:center;gap:14px;margin-bottom:34px;}
+  .brandmark{
+    background:var(--ikea-yellow);color:var(--ikea-blue);
+    font-weight:700;letter-spacing:.5px;font-size:20px;
+    padding:8px 14px;border-radius:6px;
+  }
+  .brandbar p{margin:0;color:var(--ink-soft);font-size:14px;}
+  .page h1{font-size:26px;font-weight:700;margin:0 0 6px;}
+  .page .sub{color:var(--ink-soft);margin:0 0 28px;font-size:15px;}
+
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+  .tile{
+    border:1px solid var(--line);border-radius:10px;overflow:hidden;
+    background:#fff;
+  }
+  .tile .art{
+    height:130px;display:flex;align-items:center;justify-content:center;
+    font-size:44px;background:#F3F1EC;
+  }
+  .tile .cap{padding:12px 14px;font-size:14px;font-weight:500;}
+  .note{margin-top:34px;font-size:13px;color:#8a8a8a;}
+
+  /* ==========================================================================
+     §4 · FLOATING BUTTON (FAB)   (the launcher, bottom-right)
+     ========================================================================== */
+  .fab{
+    position:fixed;right:24px;bottom:24px;z-index:60;
+    width:60px;height:60px;border-radius:50%;
+    background:var(--brand);border:2px solid var(--brand-deep);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.28);
+    transition:transform .18s ease, box-shadow .18s ease;
+  }
+  .fab:hover{transform:translateY(-2px) scale(1.04);box-shadow:0 10px 24px rgba(0,0,0,.32);}
+  .fab:active{transform:scale(.96);}
+  .fab svg{width:26px;height:26px;fill:#fff;}
+  .fab .fab-logo{width:48px;height:48px;border-radius:50%;object-fit:cover;}
+  .fab:focus-visible{outline:3px solid var(--brand-deep);outline-offset:3px;}
+
+  /* ==========================================================================
+     §5 · PANEL SHELL + HEADER   (the popup container and its coloured header,
+                                  shared by the welcome view and the chat view)
+     ========================================================================== */
+  .panel{
+    position:fixed;right:24px;bottom:24px;z-index:70;
+    width:360px;max-width:calc(100vw - 32px);
+    background:#fff;border-radius:14px;overflow:hidden;
+    box-shadow:var(--panel-shadow);
+    display:none;flex-direction:column;
+    transform:translateY(14px) scale(.98);opacity:0;
+    transition:transform .2s ease, opacity .2s ease;
+  }
+  .panel.open{display:flex;transform:translateY(0) scale(1);opacity:1;}
+
+  .panel-head{
+    background:var(--brand);
+    padding:16px 18px;display:flex;align-items:center;gap:10px;
+    position:relative;z-index:2;
+  }
+  .panel-head .title{font-weight:700;font-size:16px;flex:1;color:#fff;}
+  .panel-head .title .dot{
+    display:inline-block;width:15px;height:15px;margin-right:8px;
+    vertical-align:-2px;fill:#fff;
+  }
+  .panel-head .title .dot-logo{
+    display:inline-block;width:20px;height:20px;margin-right:8px;
+    border-radius:50%;object-fit:cover;vertical-align:-5px;
+  }
+  .head-btn{
+    background:transparent;border:0;cursor:pointer;padding:4px;border-radius:6px;
+    display:flex;align-items:center;justify-content:center;line-height:0;
+  }
+  .head-btn:hover{background:rgba(255,255,255,.18);}
+  .head-btn svg{width:20px;height:20px;stroke:#fff;}
+  .head-btn:focus-visible{outline:2px solid #fff;outline-offset:1px;}
+  .head-btn.circled svg{width:26px;height:26px;}
+
+  /* ==========================================================================
+     §6 · WELCOME VIEW   (first screen: intro text + "Start chat")
+     ========================================================================== */
+  .welcome-body{padding:22px 20px 26px;display:flex;flex-direction:column;min-height:300px;}
+  .welcome-body p{margin:0;font-size:14.5px;line-height:1.55;color:var(--ink-soft);}
+  .welcome-body a{color:var(--ink);text-decoration:underline;}
+  .welcome-body .spacer{flex:1;min-height:24px;}
+  .start-btn{
+    background:var(--ink);color:#fff;border:0;border-radius:999px;
+    padding:15px 20px;font-size:15px;font-weight:700;font-family:var(--font);
+    cursor:pointer;width:100%;transition:background .15s ease;
+  }
+  .start-btn:hover{background:#000;}
+  .start-btn:focus-visible{outline:3px solid var(--brand);outline-offset:2px;}
+
+  /* ==========================================================================
+     §7 · CHAT VIEW — messages & bubbles   (scrolling conversation area)
+     ========================================================================== */
+  .chat-view{display:none;flex-direction:column;height:560px;max-height:calc(100vh - 48px);position:relative;}
+  .chat-view.active{display:flex;}
+  .status{padding:12px 18px 4px;font-size:12.5px;color:#8a8a8a;}
+  .messages{
+    flex:1;overflow-y:auto;padding:8px 16px 14px;
+    display:flex;flex-direction:column;gap:10px;
+  }
+  .msg{max-width:82%;font-size:14px;line-height:1.5;border-radius:14px;padding:11px 14px;}
+  .msg.bot{
+    align-self:flex-start;background:#fff;border:1px solid var(--bubble-line);
+    color:var(--ink);border-top-left-radius:4px;
+  }
+  .msg.user{
+    align-self:flex-end;background:var(--brand);color:#fff;
+    border-top-right-radius:4px;
+  }
+  .msg strong{font-weight:700;}
+  .msg .lead{font-weight:700;}
+  .msg.bot.img-msg{padding:0;border:0;background:transparent;max-width:70%;}
+  .msg.bot.img-msg img{width:100%;display:block;border-radius:14px;}
+
+  /* ==========================================================================
+     §8 · QUICK-REPLY CHIPS   (the tappable topic pills under the greeting)
+     ========================================================================== */
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 4px;}
+  .chip{
+    background:var(--chip);border:0;border-radius:999px;
+    padding:10px 15px;font-size:13.5px;font-weight:700;font-family:var(--font);
+    color:var(--ink);cursor:pointer;transition:background .15s ease;
+  }
+  .chip:hover{background:var(--chip-hover);}
+  .chip:focus-visible{outline:2px solid var(--brand);outline-offset:2px;}
+
+  /* ==========================================================================
+     §9 · SYSTEM + FEEDBACK SURVEY   (the "chat ended" notices, star rating,
+                                      and comment box shown after the chat ends)
+     ========================================================================== */
+  /* system / ended notices */
+  .sys{align-self:stretch;font-size:13px;color:#9a7a00;padding:2px 4px;}
+  .sys.muted{color:#8a8a8a;}
+
+  /* feedback block */
+  .feedback{padding:6px 4px 8px;}
+  .feedback h3{font-size:19px;font-weight:700;line-height:1.3;margin:8px 0 10px;color:var(--ink);}
+  .feedback p{font-size:14px;line-height:1.5;color:var(--ink-soft);margin:0 0 14px;}
+  .feedback a{color:var(--ink);text-decoration:underline;font-weight:700;}
+  .feedback .rate-label{font-weight:700;color:var(--ink);margin-bottom:6px;}
+  .stars{display:flex;align-items:center;gap:6px;}
+  .stars .star{width:30px;height:30px;cursor:pointer;fill:none;stroke:var(--ink);stroke-width:1.6;transition:fill .1s ease;}
+  .stars .star.filled{fill:var(--brand);stroke:var(--brand-deep);}
+  .stars .count{margin-left:auto;font-size:13px;color:#9a9a9a;}
+  .comment-box{
+    width:100%;min-height:84px;border:1px solid var(--line);border-radius:10px;
+    padding:10px 12px;font-family:var(--font);font-size:14px;resize:vertical;outline:none;
+  }
+  .comment-box:focus{border-color:var(--brand);}
+
+  /* ==========================================================================
+     §10 · COMPOSER   (the text input + send button, shown during a live chat)
+     ========================================================================== */
+  .composer{
+    border-top:1px solid var(--line);padding:10px 12px;
+    display:flex;align-items:center;gap:8px;background:#fff;
+  }
+  .composer input{
+    flex:1;border:0;outline:none;font-size:14px;font-family:var(--font);
+    padding:10px 8px;color:var(--ink);background:transparent;
+  }
+  .composer input::placeholder{color:#9a9a9a;}
+  .send-btn{
+    background:transparent;border:0;cursor:pointer;padding:8px;border-radius:8px;
+    display:flex;align-items:center;justify-content:center;line-height:0;
+  }
+  .send-btn:hover{background:#f2f2f2;}
+  .send-btn svg{width:22px;height:22px;stroke:#7a7a7a;}
+  .send-btn.ready svg{stroke:var(--brand);}
+  .send-btn:focus-visible{outline:2px solid var(--brand);outline-offset:1px;}
+
+  /* ==========================================================================
+     §11 · SURVEY FOOTER   (replaces the composer once the chat has ended)
+     ========================================================================== */
+  .survey-footer{border-top:1px solid var(--line);padding:14px 16px;background:#fff;display:none;}
+  .survey-footer.show{display:block;}
+  .submit-btn{
+    width:100%;border:0;border-radius:999px;padding:15px 20px;
+    font-size:15px;font-weight:700;font-family:var(--font);cursor:not-allowed;
+    background:#EDEDED;color:#A6A6A6;transition:background .15s ease,color .15s ease;
+  }
+  .submit-btn.enabled{background:var(--ink);color:#fff;cursor:pointer;}
+  .submit-btn.enabled:hover{background:#000;}
+
+  /* ==========================================================================
+     §12 · TYPING INDICATOR   (the animated "…" while a reply is loading)
+     ========================================================================== */
+  .typing{align-self:flex-start;display:flex;gap:4px;padding:13px 14px;
+    background:#fff;border:1px solid var(--bubble-line);border-radius:14px;border-top-left-radius:4px;}
+  .typing span{width:7px;height:7px;border-radius:50%;background:#bcbcbc;animation:blink 1.2s infinite;}
+  .typing span:nth-child(2){animation-delay:.2s;}
+  .typing span:nth-child(3){animation-delay:.4s;}
+  @keyframes blink{0%,60%,100%{opacity:.3;}30%{opacity:1;}}
+
+  /* ==========================================================================
+     §13 · END-CHAT MODAL   (the "Are you sure?" confirmation overlay)
+     ========================================================================== */
+  .modal-overlay{
+    position:absolute;inset:0;z-index:5;
+    background:rgba(0,0,0,.45);
+    display:none;align-items:center;justify-content:center;padding:18px;
+  }
+  .modal-overlay.show{display:flex;}
+  .modal{
+    background:#fff;border-radius:12px;padding:24px 22px;width:100%;
+    box-shadow:0 10px 30px rgba(0,0,0,.25);
+  }
+  .modal h3{font-size:17px;font-weight:700;line-height:1.4;margin:0 0 20px;color:var(--ink);}
+  .modal button{
+    width:100%;border-radius:999px;padding:14px 18px;font-size:15px;font-weight:700;
+    font-family:var(--font);cursor:pointer;margin-top:10px;
+  }
+  .modal .end{background:var(--ink);color:#fff;border:2px solid var(--ink);}
+  .modal .end:hover{background:#000;}
+  .modal .continue{background:#F4F4F4;color:var(--ink);border:1px solid var(--line);}
+  .modal .continue:hover{background:#ececec;}
+  .modal button:focus-visible{outline:3px solid var(--brand);outline-offset:2px;}
+
+  /* ==========================================================================
+     §14 · RESPONSIVE + MOTION   (small-screen layout and reduced-motion)
+     ========================================================================== */
+  @media (max-width:640px){
+    .tiles{grid-template-columns:1fr;}
+    .panel{right:8px;bottom:8px;width:calc(100vw - 16px);}
+    .fab{right:16px;bottom:16px;}
+    .chat-view{height:min(600px, calc(100vh - 32px));}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .panel,.fab{transition:none;}
+    .typing span{animation:none;opacity:.6;}
+  }
+</style>
+</head>
+<body>
+
+  <!-- ==========================================================================
+       HTML §1 · DEMO BACKDROP   (fake storefront — DELETE for production)
+       ========================================================================== -->
+  <main class="page">
+    <div class="brandbar">
+      <span class="brandmark">IKEA</span>
+      <p>Demo storefront — the chatbot widget lives in the bottom-right corner ↘</p>
+    </div>
+    <h1>Bedroom</h1>
+    <p class="sub">Textiles, storage and everything in between.</p>
+    <div class="tiles">
+      <div class="tile"><div class="art">🛏️</div><div class="cap">Textiles &amp; rugs</div></div>
+      <div class="tile"><div class="art">🪟</div><div class="cap">Window treatments</div></div>
+      <div class="tile"><div class="art">🗄️</div><div class="cap">Storage furniture</div></div>
+    </div>
+    <p class="note">This page is just a backdrop. Click the button to open the chat.</p>
+  </main>
+
+  <!-- ==========================================================================
+       HTML §2 · FLOATING BUTTON (FAB)   (the launcher)
+       ========================================================================== -->
+  <button class="fab" id="fab" aria-label="Open chat" aria-expanded="false">
+    <img class="fab-logo" src="logo.png" alt="Q-VIRA">
+  </button>
+
+  <!-- ==========================================================================
+       HTML §3 + §4 · PANEL   (holds the welcome view and the chat view)
+       ========================================================================== -->
+  <section class="panel" id="panel" role="dialog" aria-label="Chat" aria-modal="false">
+
+    <!-- ---- HTML §3 · WELCOME VIEW ---- -->
+    <div id="welcomeView">
+      <div class="panel-head">
+        <span class="title">Welcome to Qvira Chat!</span>
+        <button class="head-btn" id="closeWelcome" aria-label="Close chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="welcome-body">
+        <p>
+          Our team respond directly to your messages and we use AI technology to
+          assist you with helpful information. These chats may be reviewed by both
+          our team and AI technology to improve your support experience. Please only
+          provide the necessary details for your request. For more information, read our
+          <a href="#" onclick="return false;">privacy notice</a>. Please share your feedback
+          after the chat experience to help us improve our chat services.
+        </p>
+        <div class="spacer"></div>
+        <button class="start-btn" id="startChat">Start chat</button>
+      </div>
+    </div>
+
+    <!-- ---- HTML §4 · CHAT VIEW ---- -->
+    <div class="chat-view" id="chatView">
+
+      <!-- header -->
+      <div class="panel-head">
+        <span class="title">
+          <img class="dot-logo" src="logo.png" alt="Q-VIRA">
+          Mr.Q
+        </span>
+        <button class="head-btn" id="minimizeChat" aria-label="Minimize chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <button class="head-btn" id="closeChat" aria-label="End chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <!-- connection status + conversation -->
+      <div class="status" id="status">Chatbot Connected</div>
+      <div class="messages" id="messages" aria-live="polite"></div>
+
+      <!-- composer (shown during a live chat) -->
+      <div class="composer" id="composer">
+        <input id="chatInput" type="text" placeholder="Type your message here." autocomplete="off" aria-label="Message">
+        <button class="send-btn" id="sendBtn" aria-label="Send message">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+        </button>
+      </div>
+
+      <!-- survey footer (shown after the chat ends) -->
+      <div class="survey-footer" id="surveyFooter">
+        <button class="submit-btn" id="submitBtn" disabled>Submit survey</button>
+      </div>
+
+      <!-- end-chat confirmation modal -->
+      <div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-label="End chat confirmation">
+        <div class="modal">
+          <h3>Are you sure you want to end this chat session?</h3>
+          <button class="end" id="confirmEnd">End chat</button>
+          <button class="continue" id="continueChat">Continue chatting</button>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+<script>
+(function(){
+
+  // ==========================================================================
+  // JS §1 · CONFIG — backend connection   (edit these two lines)
+  //   • API_BASE    : URL of your FastAPI server (api.py).
+  //                   Local test: http://localhost:8000
+  //                   Production: your https:// URL (must be https on 24care.shop)
+  //   • USE_BACKEND : true  -> talk to the real chatbot
+  //                   false -> offline canned demo replies (no server needed)
+  // ==========================================================================
+  const API_BASE    = 'http://localhost:8000';
+  const USE_BACKEND = true;
+
+  // ==========================================================================
+  // JS §2 · ELEMENT REFERENCES
+  // ==========================================================================
+  const fab          = document.getElementById('fab');
+  const panel        = document.getElementById('panel');
+  const welcomeView  = document.getElementById('welcomeView');
+  const chatView     = document.getElementById('chatView');
+  const startChat    = document.getElementById('startChat');
+  const closeWelcome = document.getElementById('closeWelcome');
+  const closeChat    = document.getElementById('closeChat');
+  const minimizeChat = document.getElementById('minimizeChat');
+  const messages     = document.getElementById('messages');
+  const input        = document.getElementById('chatInput');
+  const sendBtn      = document.getElementById('sendBtn');
+  const composer     = document.getElementById('composer');
+  const surveyFooter = document.getElementById('surveyFooter');
+  const submitBtn    = document.getElementById('submitBtn');
+  const status       = document.getElementById('status');
+  const modalOverlay = document.getElementById('modalOverlay');
+  const confirmEnd   = document.getElementById('confirmEnd');
+  const continueChat = document.getElementById('continueChat');
+
+  // ==========================================================================
+  // JS §3 · STATE   (+ the quick-reply chip labels — edit TOPICS to change them)
+  // ==========================================================================
+  let chatStarted = false;   // has a session begun
+  let greeted     = false;   // have the greeting bubbles been shown
+  let ended       = false;   // has the chat been ended
+  let rating      = 0;       // stars picked in the feedback survey
+  let sessionId   = null;    // per-conversation id sent to the backend
+  let awaiting    = false;   // true while a reply is in flight (blocks double-send)
+
+  let TOPICS = ['EMPTY','EMPTY','EMPTY','EMPTY','EMPTY'];
+  // Each line is either {type:'text', content: htmlString} or {type:'image', content: imageUrl}.
+  let GREETING_LINES = [
+    { type:'text', content:'<span class="lead">สวัสดีครับ ผมชื่อ Mr.Q 🙋</span> ผู้ช่วยจาก Q-VIRA พิมพ์คำถามหรือสิ่งที่คุณกำลังมองหาเข้ามาได้เลยครับ' },
+    { type:'text', content:'Q-VIRA คือผลิตภัณฑ์จากเส้นใยนวัตกรรมที่ช่วย<strong>ยับยั้งแบคทีเรียและลดกลิ่นอับ</strong> ครอบคลุมทั้งเครื่องนอน ผ้าขนหนู และของใช้สัตว์เลี้ยง 🛏️🐾' },
+    { type:'text', content:'พิมพ์คำถามเข้ามาในแชท หรือเลือกหัวข้อด้านล่างเพื่อเริ่มต้นได้เลยครับ 👇' }
+  ];
+  // Overwritten (if the fetch succeeds) with whatever the admin panel has
+  // saved at /config. The defaults above are only a fallback if that
+  // request fails, so the widget still greets customers offline.
+  const configReady = USE_BACKEND
+    ? fetch(API_BASE + '/config').then(function(r){ return r.ok ? r.json() : null; }).then(function(cfg){
+        if(cfg && Array.isArray(cfg.topics) && cfg.topics.length) TOPICS = cfg.topics;
+        if(cfg && Array.isArray(cfg.greeting_lines) && cfg.greeting_lines.length) GREETING_LINES = cfg.greeting_lines;
+        if(cfg && cfg.fab_logo_url){
+          document.querySelectorAll('.fab-logo').forEach(function(img){ img.src = cfg.fab_logo_url; });
+        }
+        if(cfg && cfg.dot_logo_url){
+          document.querySelectorAll('.dot-logo').forEach(function(img){ img.src = cfg.dot_logo_url; });
+        }
+      }).catch(function(){})
+    : Promise.resolve();
+
+  // ==========================================================================
+  // JS §4 · SESSION / BACKEND HELPERS
+  // ==========================================================================
+  function newSession(){
+    sessionId = (window.crypto && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : 'sess-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);
+  }
+  function resetBackend(){
+    if(!USE_BACKEND || !sessionId) return;
+    fetch(API_BASE + '/reset', {                 // fire-and-forget
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ session_id: sessionId })
+    }).catch(function(){});
+  }
+  async function checkHealth(){
+    if(!USE_BACKEND){ status.textContent = 'Demo mode (offline replies)'; return; }
+    status.textContent = 'Connecting…';
+    try{
+      const r = await fetch(API_BASE + '/health');
+      status.textContent = r.ok ? 'Chatbot Connected' : 'Chatbot unavailable';
+    }catch(e){
+      status.textContent = 'Chatbot offline — start the server';
+    }
+  }
+  function escapeHtml(s){
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // ==========================================================================
+  // JS §5 · PANEL OPEN / CLOSE
+  // ==========================================================================
+  function openPanel(){
+    panel.classList.add('open');
+    fab.style.display = 'none';
+    fab.setAttribute('aria-expanded','true');
+    if(chatStarted){ showChat(); } else { showWelcome(); }
+  }
+  function minimizePanel(){       // collapse to FAB, keep the session
+    panel.classList.remove('open');
+    fab.style.display = 'flex';
+    fab.setAttribute('aria-expanded','false');
+    modalOverlay.classList.remove('show');
+  }
+  function resetSession(){        // wipe the session for a fresh start
+    chatStarted = false; greeted = false; ended = false; rating = 0;
+    messages.innerHTML = '';
+    status.textContent = 'Chatbot Connected';
+    composer.style.display = 'flex';
+    surveyFooter.classList.remove('show');
+    setCloseIcon(false);
+  }
+  function showWelcome(){
+    welcomeView.style.display = 'block';
+    chatView.classList.remove('active');
+  }
+  function showChat(){
+    welcomeView.style.display = 'none';
+    chatView.classList.add('active');
+    if(!ended) setTimeout(()=>input.focus(), 60);
+  }
+
+  // ==========================================================================
+  // JS §6 · EVENT WIRING   (buttons, modal, keyboard)
+  // ==========================================================================
+  fab.addEventListener('click', openPanel);
+  minimizeChat.addEventListener('click', minimizePanel);
+  closeWelcome.addEventListener('click', function(){ minimizePanel(); });
+
+  // X in the chat header: if the chat is live, confirm; if already ended, close & reset
+  closeChat.addEventListener('click', function(){
+    if(ended){ minimizePanel(); resetSession(); }
+    else{ modalOverlay.classList.add('show'); }
+  });
+
+  // modal actions
+  continueChat.addEventListener('click', function(){
+    modalOverlay.classList.remove('show');
+    input.focus();
+  });
+  confirmEnd.addEventListener('click', function(){
+    modalOverlay.classList.remove('show');
+    endChat();
+  });
+
+  // send on click / Enter, brighten the arrow while there's text
+  sendBtn.addEventListener('click', send);
+  input.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){ e.preventDefault(); send(); }
+  });
+  input.addEventListener('input', function(){
+    sendBtn.classList.toggle('ready', input.value.trim().length > 0);
+  });
+
+  // Esc closes the modal first, otherwise minimises the panel
+  document.addEventListener('keydown', function(e){
+    if(e.key !== 'Escape') return;
+    if(modalOverlay.classList.contains('show')){ modalOverlay.classList.remove('show'); }
+    else if(panel.classList.contains('open')){ minimizePanel(); }
+  });
+
+  // ==========================================================================
+  // JS §7 · START SESSION + GREETING   (edit the greeting bubbles here)
+  // ==========================================================================
+  startChat.addEventListener('click', async function(){
+    chatStarted = true;
+    showChat();
+    if(!greeted){
+      greeted = true;
+      newSession();
+      checkHealth();
+      await configReady;
+      GREETING_LINES.forEach(function(line, i){
+        setTimeout(function(){
+          if(line.type === 'image') addBotImage(line.content);
+          else addBot(line.content);
+          if(i === GREETING_LINES.length - 1) addChips();
+        }, i * 450);
+      });
+    }
+  });
+
+  // ==========================================================================
+  // JS §8 · MESSAGE RENDERING HELPERS   (build bubbles, chips, typing dots)
+  // ==========================================================================
+  function scrollDown(){ messages.scrollTop = messages.scrollHeight; }
+
+  function addBot(html){
+    const el = document.createElement('div');
+    el.className = 'msg bot';
+    el.innerHTML = html;
+    messages.appendChild(el);
+    scrollDown();
+  }
+  function addBotImage(url){
+    const el = document.createElement('div');
+    el.className = 'msg bot img-msg';
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = '';
+    img.loading = 'lazy';
+    el.appendChild(img);
+    messages.appendChild(el);
+    scrollDown();
+  }
+  function addUser(text){
+    const el = document.createElement('div');
+    el.className = 'msg user';
+    el.textContent = text;
+    messages.appendChild(el);
+    scrollDown();
+  }
+  function addChips(){
+    const wrap = document.createElement('div');
+    wrap.className = 'chips';
+    TOPICS.forEach(function(label){
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.textContent = label;
+      b.addEventListener('click', function(){
+        const clean = label.replace(/^[^\w]+/, '').trim();   // strip the leading emoji
+        addUser(clean);
+        botReply(clean);
+      });
+      wrap.appendChild(b);
+    });
+    messages.appendChild(wrap);
+    scrollDown();
+  }
+  function addSys(text, muted){
+    const el = document.createElement('div');
+    el.className = 'sys' + (muted ? ' muted' : '');
+    el.textContent = text;
+    messages.appendChild(el);
+    scrollDown();
+  }
+  function showTyping(){
+    const t = document.createElement('div');
+    t.className = 'typing'; t.id = 'typing';
+    t.innerHTML = '<span></span><span></span><span></span>';
+    messages.appendChild(t); scrollDown();
+    return t;
+  }
+  function removeTyping(){ const t = document.getElementById('typing'); if(t) t.remove(); }
+
+  // ==========================================================================
+  // JS §9 · RESPONSE ENGINE
+  //   botReply() picks the source: the real backend (apiReply) or, when
+  //   USE_BACKEND is false, the offline canned replies (mockReply).
+  // ==========================================================================
+  function botReply(userText){
+    if(USE_BACKEND){
+      if(awaiting) return;          // ignore taps while a reply is in flight
+      return apiReply(userText);
+    }
+    return mockReply(userText);
+  }
+
+  // --- live backend call ---
+  async function apiReply(userText){
+    awaiting = true;
+    sendBtn.classList.remove('ready');
+    const t = showTyping();
+    try{
+      const r = await fetch(API_BASE + '/chat', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ session_id: sessionId, message: userText })
+      });
+      removeTyping();
+      if(!r.ok){
+        const detail = await r.text().catch(function(){ return ''; });
+        console.error('Chat API error', r.status, detail);
+        addBot('⚠️ Sorry, something went wrong on the server (' + r.status + ').');
+        return;
+      }
+      const data = await r.json();
+      // model output is plain Thai text: escape it, then keep line breaks
+      addBot(escapeHtml(data.reply || '').replace(/\n/g, '<br>'));
+    }catch(e){
+      removeTyping();
+      console.error(e);
+      addBot('⚠️ Could not reach the assistant. Is the server running at ' + API_BASE + '?');
+    }finally{
+      awaiting = false;
+      if(!ended) input.focus();
+    }
+  }
+
+  // --- offline fallback (USE_BACKEND = false): keyword canned replies ---
+  function mockReply(userText){
+    const q = userText.toLowerCase();
+    let reply;
+    if(/(hej|hello|hi|hey)/.test(q)){
+      reply = 'Hej! Happy to help. Ask me about products, delivery, opening hours or current offers.';
+    } else if(/family/.test(q)){
+      reply = 'IKEA Family is free to join and gives you member prices, free coffee/tea in store, and extra warranties. Want the sign-up link?';
+    } else if(/track|order/.test(q)){
+      reply = 'To track your order, share your order number (starts with a few letters) and I\'ll pull up its status.';
+    } else if(/claim/.test(q)){
+      reply = 'Sorry to hear something\'s wrong. For a claim I\'ll need your order number and a short description of the issue.';
+    } else if(/spare|part/.test(q)){
+      reply = 'Spare parts (screws, fittings, etc.) are free for most products. Tell me the product name and article number.';
+    } else if(/return/.test(q)){
+      reply = 'You can return most items within 365 days with proof of purchase. Assembled furniture is fine if it\'s in resalable condition.';
+    } else if(/malm/.test(q)){
+      reply = '<strong>MALM</strong> is 20% off until July 5th — <strong>in-store only</strong>. Want me to check stock near you?';
+    } else if(/billy/.test(q)){
+      reply = '<strong>BILLY</strong> bookcase comes in several widths and finishes and can be extended with a height extension unit.';
+    } else if(/(deliver|shipping|ship)/.test(q)){
+      reply = 'Home delivery is available at checkout. The exact fee depends on parcel size and postcode — shown before you pay.';
+    } else if(/(hour|open|close|time)/.test(q)){
+      reply = 'Most stores open 10:00–21:00 on weekdays. Tell me your city and I\'ll confirm exact hours.';
+    } else if(/(thank|thanks|tack)/.test(q)){
+      reply = 'You\'re welcome! Anything else I can help with? 🙂';
+    } else {
+      reply = 'Thanks for your message! In this demo I answer a few sample topics — try a chip above, or ask about MALM, delivery, or returns.';
+    }
+    const t = showTyping();
+    const delay = 650 + Math.min(userText.length * 25, 900);
+    setTimeout(function(){ removeTyping(); addBot(reply); }, delay);
+  }
+
+  // ==========================================================================
+  // JS §10 · SEND HANDLING
+  // ==========================================================================
+  function send(){
+    if(awaiting) return;
+    const text = input.value.trim();
+    if(!text) return;
+    addUser(text);
+    input.value = '';
+    sendBtn.classList.remove('ready');
+    botReply(text);
+  }
+
+  // ==========================================================================
+  // JS §11 · END CHAT + FEEDBACK SURVEY
+  //   endChat()  -> system notices + the feedback block
+  //   stars      -> starSvg / wireStars / paint drive the rating
+  //   survey     -> two steps (rating -> optional comment -> thanks)
+  // ==========================================================================
+  function setCloseIcon(circled){
+    if(circled){
+      closeChat.classList.add('circled');
+      closeChat.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>';
+    } else {
+      closeChat.classList.remove('circled');
+      closeChat.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    }
+  }
+
+  function endChat(){
+    ended = true;
+    resetBackend();               // drop the conversation history on the server
+    composer.style.display = 'none';
+    status.textContent = '';
+    setCloseIcon(true);
+
+    addSys('Chatbot has left the conversation', true);
+    addSys('Chat ended', true);
+
+    // feedback block
+    const fb = document.createElement('div');
+    fb.className = 'feedback';
+    fb.innerHTML =
+      '<h3>Help us to get better by leaving us feedback.</h3>' +
+      '<p>Would you like to share how you experienced chatting with our Chatbot?</p>' +
+      '<p><strong>Psst!</strong> Shopping is easy with IKEA App. Download the app from ' +
+      '<a href="#" onclick="return false;">AppStore</a> or <a href="#" onclick="return false;">Google Play</a>.</p>' +
+      '<div class="rate-label">Please rate your experience with the Chatbot.</div>' +
+      '<div class="stars" id="stars">' +
+        starSvg(1)+starSvg(2)+starSvg(3)+starSvg(4)+starSvg(5) +
+        '<span class="count" id="stepCount">1/2</span>' +
+      '</div>';
+    messages.appendChild(fb);
+    scrollDown();
+
+    wireStars();
+    surveyFooter.classList.add('show');
+  }
+
+  function starSvg(i){
+    return '<svg class="star" data-i="'+i+'" viewBox="0 0 24 24" aria-label="'+i+' star">'+
+      '<path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 18.9l-5.8 3.05 1.1-6.45-4.7-4.6 6.5-.95z"/></svg>';
+  }
+
+  function wireStars(){
+    const stars = messages.querySelectorAll('#stars .star');
+    stars.forEach(function(star){
+      star.addEventListener('mouseenter', function(){ paint(stars, +star.dataset.i); });
+      star.addEventListener('mouseleave', function(){ paint(stars, rating); });
+      star.addEventListener('click', function(){
+        rating = +star.dataset.i;
+        paint(stars, rating);
+        submitBtn.classList.add('enabled');
+        submitBtn.disabled = false;
+      });
+    });
+  }
+  function paint(stars, n){
+    stars.forEach(function(s){ s.classList.toggle('filled', +s.dataset.i <= n); });
+  }
+
+  // survey has two steps (matches the 1/2 marker): rating -> quick comment -> thanks
+  let surveyStep = 1;
+  submitBtn.addEventListener('click', function(){
+    if(submitBtn.disabled) return;
+    if(surveyStep === 1){
+      surveyStep = 2;
+      const stepCount = document.getElementById('stepCount');
+      const starsWrap = document.getElementById('stars');
+      if(starsWrap){
+        starsWrap.insertAdjacentHTML('afterend',
+          '<div style="margin-top:14px"><div class="rate-label">Anything we could do better? (optional)</div>' +
+          '<textarea class="comment-box" id="commentBox" placeholder="Tell us more..."></textarea></div>');
+        starsWrap.style.display = 'none';
+      }
+      submitBtn.textContent = 'Send feedback';
+    } else {
+      // finish
+      messages.innerHTML = '';
+      surveyFooter.classList.remove('show');
+      addSys('Chat ended', true);
+      addBot('Thanks for your feedback! 🙌 Tap the button any time to start a new chat.');
+      status.textContent = '';
+    }
+  });
+})();
+</script>
+</body>
+</html>

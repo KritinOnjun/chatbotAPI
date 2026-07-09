@@ -1,0 +1,25 @@
+{
+  "greeting_lines": [
+    {
+      "type": "text",
+      "content": "<span class=\"lead\">สวัสดีครับ ผมชื่อ Mr.Q 🙋</span> ผู้ช่วยจาก Q-VIRA พิมพ์คำถามหรือสิ่งที่คุณกำลังมองหาเข้ามาได้เลยครับ"
+    },
+    {
+      "type": "text",
+      "content": "Q-VIRA คือผลิตภัณฑ์จากเส้นใยนวัตกรรมที่ช่วย<strong>ยับยั้งแบคทีเรียและลดกลิ่นอับ</strong> ครอบคลุมทั้งเครื่องนอน ผ้าขนหนู และของใช้สัตว์เลี้ยง 🛏️🐾"
+    },
+    {
+      "type": "text",
+      "content": "พิมพ์คำถามเข้ามาในแชท หรือเลือกหัวข้อด้านล่างเพื่อเริ่มต้นได้เลยครับ 👇"
+    },
+    {
+      "type": "image",
+      "content": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/57/Zusammengelegte_Handt%C3%BCcher.jpg/250px-Zusammengelegte_Handt%C3%BCcher.jpg"
+    }
+  ],
+  "topics": [
+    "📦 Track your order"
+  ],
+  "fab_logo_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRTv_jAGtFG7BoYh-geHG1FHLykz4N_eets2DEZ73CaxUhMWtogHoh5Bcs&s=10",
+  "dot_logo_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRTv_jAGtFG7BoYh-geHG1FHLykz4N_eets2DEZ73CaxUhMWtogHoh5Bcs&s=10"
+}
