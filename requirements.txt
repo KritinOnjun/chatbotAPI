@@ -11,6 +11,7 @@ jq
 # Web API layer (api.py) so the chat widget can talk to the chatbot
 fastapi
 uvicorn[standard]
+python-multipart   # needed for admin file/image uploads
 
 # For Excel data source (preprocess_data.py DATA_SOURCE_TYPE = "excel")
 openpyxl

@@ -56,7 +56,43 @@
   .msg.ok{color:var(--brand-deep);}
   .msg.err{color:var(--danger);}
   .topbar{display:flex; justify-content:space-between; align-items:center;}
-  #editorView{display:none;}
+  #editorView, #productsView{display:none;}
+  .card.wide{max-width:760px;}
+  #productSearch{margin-bottom:12px;}
+  .product-card{border:1px solid var(--line); border-radius:8px; margin-bottom:10px; overflow:hidden;}
+  .product-card summary{
+    display:flex; align-items:center; gap:8px; list-style:none; cursor:pointer;
+    padding:10px 12px; background:#FAFAF9; font-weight:600; font-size:14px;
+  }
+  .product-card summary::-webkit-details-marker{display:none;}
+  .product-title{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .product-id-badge{font-weight:400; font-size:11.5px; color:var(--ink-soft);}
+  .product-body{display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; padding:14px 12px;}
+  .field{display:flex; flex-direction:column; gap:4px;}
+  .field label{font-size:12px; font-weight:600; margin:0; color:var(--ink-soft);}
+  .field input, .field textarea{
+    width:100%; border:1px solid var(--line); border-radius:6px;
+    padding:8px 10px; font-size:13.5px; font-family:inherit;
+  }
+  .field textarea{min-height:56px;}
+  .field-full{grid-column:1 / -1;}
+  .field-checkbox{flex-direction:row; align-items:center; gap:8px;}
+  .field-checkbox input{width:auto;}
+  .rebuild-btn{background:var(--ink); color:#fff; padding:11px 18px; width:100%; margin-top:10px;}
+  .rebuild-btn:hover{background:#000;}
+  .topic-row{
+    display:flex; gap:8px; align-items:flex-start; margin-bottom:10px;
+    border:1px solid var(--line); border-radius:8px; padding:10px;
+  }
+  .topic-row .topic-fields{flex:1; display:flex; flex-direction:column; gap:6px;}
+  .topic-row .topic-fields label{margin:0; font-size:12px; color:var(--ink-soft);}
+  .upload-input{
+    width:100%; margin-top:6px; font-size:12.5px; font-family:inherit;
+    border:1px dashed var(--line); border-radius:8px; padding:6px 8px; background:#FAFAF9;
+  }
+  .upload-status{font-size:12px; margin-top:4px; min-height:14px;}
+  .upload-status.ok{color:var(--brand-deep);}
+  .upload-status.err{color:var(--danger);}
 </style>
 </head>
 <body>
@@ -84,7 +120,9 @@
     <label>Launcher button logo (floating bottom-right button)</label>
     <div class="row">
       <div style="flex:1">
-        <input type="text" id="fabLogoUrl" placeholder="Image URL (e.g. from your WordPress media library)">
+        <input type="text" id="fabLogoUrl" placeholder="Image URL, or upload a file below">
+        <input type="file" id="fabLogoFile" class="upload-input" accept="image/png,image/jpeg,image/gif,image/webp">
+        <div class="upload-status" id="fabLogoUploadMsg"></div>
         <img id="fabLogoPreview" style="max-width:80px;max-height:80px;display:none;margin-top:6px;border-radius:50%;object-fit:cover;">
       </div>
     </div>
@@ -92,7 +130,9 @@
     <label>Chat header icon (small icon next to "Mr.Q")</label>
     <div class="row">
       <div style="flex:1">
-        <input type="text" id="dotLogoUrl" placeholder="Image URL (e.g. from your WordPress media library)">
+        <input type="text" id="dotLogoUrl" placeholder="Image URL, or upload a file below">
+        <input type="file" id="dotLogoFile" class="upload-input" accept="image/png,image/jpeg,image/gif,image/webp">
+        <div class="upload-status" id="dotLogoUploadMsg"></div>
         <img id="dotLogoPreview" style="max-width:80px;max-height:80px;display:none;margin-top:6px;border-radius:50%;object-fit:cover;">
       </div>
     </div>
@@ -110,6 +150,25 @@
 
     <button class="primary-btn" id="saveBtn">Save changes</button>
     <div class="msg" id="saveMsg"></div>
+  </div>
+
+  <div class="card wide" id="productsView">
+    <div class="topbar">
+      <div>
+        <h1>Product catalog</h1>
+        <p class="sub">Add, edit, or remove products, then Save. Rebuild afterward so the chatbot actually knows about the change.</p>
+      </div>
+    </div>
+
+    <input type="text" id="productSearch" placeholder="Search products by name...">
+    <div id="productRows"></div>
+    <button class="add-btn" id="addProduct">+ Add product</button>
+
+    <button class="primary-btn" id="saveProductsBtn">Save products</button>
+    <div class="msg" id="saveProductsMsg"></div>
+
+    <button class="rebuild-btn" id="rebuildBtn">Rebuild vector DB (apply to chatbot)</button>
+    <div class="msg" id="rebuildMsg"></div>
   </div>
 
 <script>
@@ -133,27 +192,57 @@
   const saveBtn         = document.getElementById('saveBtn');
   const saveMsg         = document.getElementById('saveMsg');
 
-  // ---- plain-string rows (topic chips) ----
-  function addRow(container, value, placeholder, multiline){
+  const productsView    = document.getElementById('productsView');
+  const productSearch   = document.getElementById('productSearch');
+  const productRows     = document.getElementById('productRows');
+  const addProduct      = document.getElementById('addProduct');
+  const saveProductsBtn = document.getElementById('saveProductsBtn');
+  const saveProductsMsg = document.getElementById('saveProductsMsg');
+  const rebuildBtn      = document.getElementById('rebuildBtn');
+  const rebuildMsg      = document.getElementById('rebuildMsg');
+
+  // ---- topic chip rows: label + optional canned answer ----
+  function addTopicRow(label, answer){
     const row = document.createElement('div');
-    row.className = 'row';
-    const field = document.createElement(multiline ? 'textarea' : 'input');
-    if(!multiline) field.type = 'text';
-    field.value = value || '';
-    field.placeholder = placeholder;
+    row.className = 'topic-row';
+
+    const fields = document.createElement('div');
+    fields.className = 'topic-fields';
+
+    const labelInput = document.createElement('input');
+    labelInput.type = 'text';
+    labelInput.className = 'topic-label';
+    labelInput.placeholder = 'Chip text, e.g. 📦 Track your order';
+    labelInput.value = label || '';
+
+    const answerLabel = document.createElement('label');
+    answerLabel.textContent = 'Answer (leave blank to let the AI reply instead) -- use [link text](https://...) to add a clickable link';
+
+    const answerInput = document.createElement('textarea');
+    answerInput.className = 'topic-answer';
+    answerInput.placeholder = 'Preset reply shown instantly when this chip is tapped (optional)';
+    answerInput.value = answer || '';
+
+    fields.appendChild(labelInput);
+    fields.appendChild(answerLabel);
+    fields.appendChild(answerInput);
+
     const remove = document.createElement('button');
     remove.className = 'remove-btn';
     remove.textContent = '✕';
     remove.addEventListener('click', function(){ row.remove(); });
-    row.appendChild(field);
+
+    row.appendChild(fields);
     row.appendChild(remove);
-    container.appendChild(row);
+    topicRows.appendChild(row);
   }
 
-  function rowValues(container){
-    return Array.from(container.querySelectorAll('input, textarea'))
-      .map(el => el.value.trim())
-      .filter(Boolean);
+  function topicValues(){
+    return Array.from(topicRows.children).map(function(row){
+      const label = row.querySelector('.topic-label').value.trim();
+      const answer = row.querySelector('.topic-answer').value.trim();
+      return label ? { label: label, answer: answer } : null;
+    }).filter(Boolean);
   }
 
   // ---- greeting rows: either a text line or a picture (by URL) ----
@@ -168,8 +257,14 @@
       const field = document.createElement('input');
       field.type = 'text';
       field.className = 'greeting-field';
-      field.placeholder = 'Image URL (e.g. from your WordPress media library)';
+      field.placeholder = 'Image/GIF URL, or upload a file below';
       field.value = value || '';
+      const fileInput = document.createElement('input');
+      fileInput.type = 'file';
+      fileInput.className = 'upload-input';
+      fileInput.accept = 'image/png,image/jpeg,image/gif,image/webp';
+      const uploadMsg = document.createElement('div');
+      uploadMsg.className = 'upload-status';
       const preview = document.createElement('img');
       preview.style.cssText = 'max-width:140px;max-height:90px;display:none;margin-top:6px;border-radius:6px;object-fit:cover;';
       function syncPreview(){
@@ -178,8 +273,13 @@
         preview.style.display = v ? 'block' : 'none';
       }
       field.addEventListener('input', syncPreview);
+      fileInput.addEventListener('change', function(){
+        handleUpload(fileInput, field, uploadMsg, syncPreview);
+      });
       syncPreview();
       wrap.appendChild(field);
+      wrap.appendChild(fileInput);
+      wrap.appendChild(uploadMsg);
       wrap.appendChild(preview);
       row.appendChild(wrap);
     } else {
@@ -214,6 +314,44 @@
   fabLogoUrl.addEventListener('input', function(){ syncLogoPreview(fabLogoUrl, fabLogoPreview); });
   dotLogoUrl.addEventListener('input', function(){ syncLogoPreview(dotLogoUrl, dotLogoPreview); });
 
+  // ---- shared upload handler: PNG/JPEG/GIF/WEBP -> /admin/upload -> fills the paired text field ----
+  async function handleUpload(fileInput, textInput, msgEl, syncPreview){
+    const file = fileInput.files && fileInput.files[0];
+    if(!file) return;
+    msgEl.className = 'upload-status';
+    msgEl.textContent = 'Uploading...';
+    try{
+      const formData = new FormData();
+      formData.append('file', file);
+      const r = await fetch('/admin/upload', { method:'POST', credentials:'same-origin', body: formData });
+      if(!r.ok){
+        const detail = await r.json().catch(function(){ return {}; });
+        throw new Error(detail.detail || 'Upload failed');
+      }
+      const data = await r.json();
+      textInput.value = data.url;
+      syncPreview();
+      msgEl.textContent = 'Uploaded.';
+      msgEl.classList.add('ok');
+    }catch(e){
+      msgEl.textContent = e.message || 'Upload failed -- please try again.';
+      msgEl.classList.add('err');
+    }finally{
+      fileInput.value = '';
+    }
+  }
+
+  const fabLogoFile     = document.getElementById('fabLogoFile');
+  const fabLogoUploadMsg= document.getElementById('fabLogoUploadMsg');
+  const dotLogoFile     = document.getElementById('dotLogoFile');
+  const dotLogoUploadMsg= document.getElementById('dotLogoUploadMsg');
+  fabLogoFile.addEventListener('change', function(){
+    handleUpload(fabLogoFile, fabLogoUrl, fabLogoUploadMsg, function(){ syncLogoPreview(fabLogoUrl, fabLogoPreview); });
+  });
+  dotLogoFile.addEventListener('change', function(){
+    handleUpload(dotLogoFile, dotLogoUrl, dotLogoUploadMsg, function(){ syncLogoPreview(dotLogoUrl, dotLogoPreview); });
+  });
+
   async function loadConfig(){
     const r = await fetch('/admin/config', { credentials: 'same-origin' });
     if(!r.ok) throw new Error('unauthorized');
@@ -225,17 +363,212 @@
     greetingRows.innerHTML = '';
     topicRows.innerHTML = '';
     (cfg.greeting_lines || []).forEach(line => addGreetingRow(line.type === 'image' ? 'image' : 'text', line.content));
-    (cfg.topics || []).forEach(topic => addRow(topicRows, topic, 'e.g. 📦 Track your order', false));
+    (cfg.topics || []).forEach(function(topic){
+      // Back-compat: older configs stored topics as plain strings.
+      if(typeof topic === 'string') addTopicRow(topic, '');
+      else addTopicRow(topic.label, topic.answer);
+    });
   }
+
+  // ---- product catalog: one <details> card per product, plain fields ----
+  const PRODUCT_FIELDS = [
+    { key:'product_name',      label:'Product name',                  type:'text',     full:true },
+    { key:'category',          label:'Category',                      type:'text' },
+    { key:'brand',             label:'Brand',                         type:'text' },
+    { key:'color',             label:'Color(s)',                      type:'text' },
+    { key:'size_label',        label:'Size',                          type:'text' },
+    { key:'price',             label:'Price (THB)',                   type:'number' },
+    { key:'price_promo',       label:'Promo price (THB, optional)',   type:'number' },
+    { key:'image_url',         label:'Image URL (shown in chat card)',type:'text',     full:true },
+    { key:'product_url',       label:'Product page URL',              type:'text',     full:true },
+    { key:'width_in',          label:'Width (in)',                    type:'number' },
+    { key:'length_in',         label:'Length (in)',                   type:'number' },
+    { key:'material',          label:'Material',                      type:'text',     full:true },
+    { key:'description',       label:'Description',                   type:'textarea', full:true },
+    { key:'use_case',          label:'Use case',                      type:'text',     full:true },
+    { key:'care_instructions', label:'Care instructions',             type:'text',     full:true },
+    { key:'caution',           label:'Caution',                       type:'text' },
+    { key:'variant',           label:'Variant',                       type:'text' },
+    { key:'notes',             label:'Notes',                         type:'text' },
+    { key:'is_bundle',         label:'Is bundle?',                    type:'checkbox' },
+  ];
+
+  function newProductId(){
+    return 'PROD-' + Date.now().toString(36).toUpperCase();
+  }
+
+  function addProductRow(product, opts){
+    product = product || {};
+    const details = document.createElement('details');
+    details.className = 'product-card';
+    details.dataset.productId = product.product_id || newProductId();
+    if(opts && opts.open) details.open = true;
+
+    const summary = document.createElement('summary');
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'product-title';
+    titleSpan.textContent = product.product_name || '(untitled product)';
+    const idBadge = document.createElement('span');
+    idBadge.className = 'product-id-badge';
+    idBadge.textContent = details.dataset.productId;
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'remove-btn';
+    removeBtn.textContent = '✕';
+    removeBtn.addEventListener('click', function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      details.remove();
+    });
+    summary.appendChild(titleSpan);
+    summary.appendChild(idBadge);
+    summary.appendChild(removeBtn);
+    details.appendChild(summary);
+
+    const body = document.createElement('div');
+    body.className = 'product-body';
+    PRODUCT_FIELDS.forEach(function(f){
+      const wrap = document.createElement('div');
+      wrap.className = 'field' + (f.full ? ' field-full' : '') + (f.type === 'checkbox' ? ' field-checkbox' : '');
+      const label = document.createElement('label');
+      label.textContent = f.label;
+      let input;
+      if(f.type === 'textarea'){
+        input = document.createElement('textarea');
+      } else if(f.type === 'checkbox'){
+        input = document.createElement('input');
+        input.type = 'checkbox';
+        input.checked = !!product[f.key];
+      } else {
+        input = document.createElement('input');
+        input.type = f.type === 'number' ? 'number' : 'text';
+        if(f.type === 'number') input.step = 'any';
+      }
+      if(f.type !== 'checkbox'){
+        input.value = (product[f.key] !== undefined && product[f.key] !== null) ? product[f.key] : '';
+      }
+      input.dataset.field = f.key;
+      if(f.type === 'checkbox'){
+        wrap.appendChild(input);
+        wrap.appendChild(label);
+      } else {
+        wrap.appendChild(label);
+        wrap.appendChild(input);
+      }
+      if(f.key === 'image_url'){
+        const preview = document.createElement('img');
+        preview.style.cssText = 'max-width:140px;max-height:90px;display:none;margin-top:6px;border-radius:6px;object-fit:cover;';
+        function syncPreview(){
+          const v = input.value.trim();
+          preview.src = v;
+          preview.style.display = v ? 'block' : 'none';
+        }
+        input.addEventListener('input', syncPreview);
+        syncPreview();
+        wrap.appendChild(preview);
+      }
+      body.appendChild(wrap);
+    });
+    details.appendChild(body);
+
+    const nameInput = body.querySelector('[data-field="product_name"]');
+    nameInput.addEventListener('input', function(){
+      titleSpan.textContent = nameInput.value.trim() || '(untitled product)';
+    });
+
+    productRows.appendChild(details);
+  }
+
+  function productValues(){
+    return Array.from(productRows.children).map(function(details){
+      const obj = { product_id: details.dataset.productId };
+      PRODUCT_FIELDS.forEach(function(f){
+        const input = details.querySelector('[data-field="' + f.key + '"]');
+        if(f.type === 'checkbox'){
+          obj[f.key] = input.checked;
+        } else if(f.type === 'number'){
+          obj[f.key] = input.value.trim() === '' ? null : parseFloat(input.value);
+        } else {
+          obj[f.key] = input.value.trim();
+        }
+      });
+      return obj;
+    }).filter(function(p){ return p.product_name || p.description; });
+  }
+
+  async function loadProducts(){
+    const r = await fetch('/admin/products', { credentials: 'same-origin' });
+    if(!r.ok) throw new Error('unauthorized');
+    const products = await r.json();
+    productRows.innerHTML = '';
+    products.forEach(function(p){ addProductRow(p); });
+  }
+
+  productSearch.addEventListener('input', function(){
+    const q = productSearch.value.trim().toLowerCase();
+    Array.from(productRows.children).forEach(function(details){
+      const title = details.querySelector('.product-title').textContent.toLowerCase();
+      details.style.display = (!q || title.includes(q)) ? '' : 'none';
+    });
+  });
+
+  addProduct.addEventListener('click', function(){
+    addProductRow({}, { open: true });
+    productRows.lastElementChild.scrollIntoView({ behavior:'smooth', block:'center' });
+  });
+
+  saveProductsBtn.addEventListener('click', async function(){
+    saveProductsMsg.className = 'msg';
+    try{
+      const r = await fetch('/admin/products', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        credentials: 'same-origin',
+        body: JSON.stringify(productValues())
+      });
+      if(!r.ok){
+        const detail = await r.json().catch(function(){ return {}; });
+        throw new Error(detail.detail || 'save failed');
+      }
+      saveProductsMsg.textContent = 'Saved. Click "Rebuild vector DB" to make the chatbot use these changes.';
+      saveProductsMsg.classList.add('show', 'ok');
+    }catch(e){
+      saveProductsMsg.textContent = e.message || 'Could not save -- please try again.';
+      saveProductsMsg.classList.add('show', 'err');
+    }
+  });
+
+  rebuildBtn.addEventListener('click', async function(){
+    rebuildMsg.className = 'msg';
+    rebuildBtn.disabled = true;
+    rebuildMsg.textContent = 'Rebuilding... this can take a little while.';
+    rebuildMsg.classList.add('show');
+    try{
+      const r = await fetch('/admin/rebuild', { method:'POST', credentials:'same-origin' });
+      if(!r.ok) throw new Error('rebuild failed');
+      const result = await r.json();
+      rebuildMsg.textContent = 'Done: ' + result.total + ' products embedded (' +
+        result.updated + ' updated, ' + result.new + ' new, ' + result.removed + ' removed).';
+      rebuildMsg.classList.add('ok');
+    }catch(e){
+      rebuildMsg.textContent = 'Rebuild failed -- please try again.';
+      rebuildMsg.classList.add('err');
+    }finally{
+      rebuildBtn.disabled = false;
+    }
+  });
 
   async function showEditor(){
     try{
       await loadConfig();
+      await loadProducts();
       loginView.style.display = 'none';
       editorView.style.display = 'block';
+      productsView.style.display = 'block';
     }catch(e){
       loginView.style.display = 'block';
       editorView.style.display = 'none';
+      productsView.style.display = 'none';
     }
   }
 
@@ -264,6 +597,7 @@
   logoutBtn.addEventListener('click', async function(){
     await fetch('/admin/logout', { method:'POST', credentials:'same-origin' }).catch(()=>{});
     editorView.style.display = 'none';
+    productsView.style.display = 'none';
     loginView.style.display = 'block';
   });
 
@@ -274,7 +608,7 @@
     addGreetingRow('image', '');
   });
   addTopic.addEventListener('click', function(){
-    addRow(topicRows, '', 'e.g. 📦 Track your order', false);
+    addTopicRow('', '');
   });
 
   saveBtn.addEventListener('click', async function(){
@@ -283,7 +617,7 @@
       fab_logo_url: fabLogoUrl.value.trim(),
       dot_logo_url: dotLogoUrl.value.trim(),
       greeting_lines: greetingValues(),
-      topics: rowValues(topicRows)
+      topics: topicValues()
     };
     try{
       const r = await fetch('/admin/config', {

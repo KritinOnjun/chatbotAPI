@@ -5,7 +5,7 @@ from langchain_chroma import Chroma
 
 from utils import create_prompt_template, format_context
 
-CHAT_MODEL = "gemini-2.5-flash"
+CHAT_MODEL = "gemini-flash-latest"
 EMBED_MODEL = "models/gemini-embedding-001"
 db_path = "./data/chroma_db"
 k = 5
@@ -27,10 +27,10 @@ retriever = db.as_retriever(search_kwargs={"k": k})
 
 chain = prompt_template | llm | StrOutputParser()
 
-print("ผู้ช่วย QARE พร้อมให้บริการแล้วค่ะ\n")
+print("ผู้ช่วย QARE พร้อมให้บริการแล้วครับ\n")
 
 while True:
-    user_input = input("กำลังมองหาสินค้าแบบไหนอยู่คะ? ")
+    user_input = input("กำลังมองหาสินค้าแบบไหนอยู่คครับ? ")
 
     if user_input.lower() == "exit":
         break

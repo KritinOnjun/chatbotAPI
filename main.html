@@ -48,18 +48,18 @@
      §1 · DESIGN TOKENS   (brand colour, fonts — edit here to re-theme)
      ========================================================================== */
   :root{
-    --ikea-yellow:#FFDB00;
-    --ikea-yellow-deep:#F5C400;
-    --ikea-blue:#0058A3;
     --brand:#43B680;
-    --brand-deep:#379A6D;
+    --brand-2:#369E70;
+    --brand-deep:#1F7A54;
+    --brand-tint:#EAF7F0;
+    --brand-tint-2:#DCF1E6;
     --ink:#111418;
     --ink-soft:#484848;
     --line:#DFDFDF;
     --bubble-line:#E4E4E4;
-    --chip:#F0F0F0;
-    --chip-hover:#E6E6E6;
-    --panel-shadow:0 12px 40px rgba(0,0,0,.22);
+    --chip:#EAF7F0;
+    --chip-hover:#DCF1E6;
+    --panel-shadow:0 24px 50px -14px rgba(31,122,84,.34);
     --font: "Noto Sans", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
   }
 
@@ -79,28 +79,6 @@
      §3 · DEMO BACKDROP   (the fake storefront — DELETE this whole block for
                            production; it only gives the widget a background)
      ========================================================================== */
-  .page{max-width:960px;margin:0 auto;padding:28px 20px 120px;}
-  .brandbar{display:flex;align-items:center;gap:14px;margin-bottom:34px;}
-  .brandmark{
-    background:var(--ikea-yellow);color:var(--ikea-blue);
-    font-weight:700;letter-spacing:.5px;font-size:20px;
-    padding:8px 14px;border-radius:6px;
-  }
-  .brandbar p{margin:0;color:var(--ink-soft);font-size:14px;}
-  .page h1{font-size:26px;font-weight:700;margin:0 0 6px;}
-  .page .sub{color:var(--ink-soft);margin:0 0 28px;font-size:15px;}
-
-  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
-  .tile{
-    border:1px solid var(--line);border-radius:10px;overflow:hidden;
-    background:#fff;
-  }
-  .tile .art{
-    height:130px;display:flex;align-items:center;justify-content:center;
-    font-size:44px;background:#F3F1EC;
-  }
-  .tile .cap{padding:12px 14px;font-size:14px;font-weight:500;}
-  .note{margin-top:34px;font-size:13px;color:#8a8a8a;}
 
   /* ==========================================================================
      §4 · FLOATING BUTTON (FAB)   (the launcher, bottom-right)
@@ -125,8 +103,8 @@
      ========================================================================== */
   .panel{
     position:fixed;right:24px;bottom:24px;z-index:70;
-    width:360px;max-width:calc(100vw - 32px);
-    background:#fff;border-radius:14px;overflow:hidden;
+    width:400px;max-width:calc(100vw - 32px);
+    background:#fff;border-radius:24px;overflow:hidden;
     box-shadow:var(--panel-shadow);
     display:none;flex-direction:column;
     transform:translateY(14px) scale(.98);opacity:0;
@@ -135,19 +113,23 @@
   .panel.open{display:flex;transform:translateY(0) scale(1);opacity:1;}
 
   .panel-head{
-    background:var(--brand);
-    padding:16px 18px;display:flex;align-items:center;gap:10px;
-    position:relative;z-index:2;
+    background:url('BACKGROUND.png') no-repeat right bottom / cover, linear-gradient(120deg, var(--brand) 0%, var(--brand-2) 55%, var(--brand-deep) 100%);;
+    padding:28px 18px;flex-shrink:0;
+    position:relative;z-index:2;overflow:hidden;
   }
-  .panel-head .title{font-weight:700;font-size:16px;flex:1;color:#fff;}
-  .panel-head .title .dot{
-    display:inline-block;width:15px;height:15px;margin-right:8px;
-    vertical-align:-2px;fill:#fff;
-  }
-  .panel-head .title .dot-logo{
-    display:inline-block;width:20px;height:20px;margin-right:8px;
-    border-radius:50%;object-fit:cover;vertical-align:-5px;
-  }
+  .head-top{ position:relative; z-index:1; display:flex; align-items:center; justify-content:space-between; }
+  .head-chip{ display:flex; align-items:center; gap:7px; background:rgba(255,255,255,.22); border-radius:999px; padding:4px 12px 4px 4px; }
+  .head-chip .head-ava{ width:24px; height:24px; border-radius:50%; object-fit:cover; background:#fff; display:block; }
+  .head-chip span{ color:#fff; font-weight:700; font-size:11.5px; }
+  .head-actions{ display:flex; align-items:center; gap:2px; }
+  .chat-head-actions{ position:absolute; top:14px; right:14px; z-index:1; }
+  .head-title{ position:relative; z-index:1; color:#fff; font-weight:800; font-size:20px; margin-top:14px; letter-spacing:-.01em; }
+  .head-sub{ position:relative; z-index:1; color:rgba(255,255,255,.9); font-size:12px; margin-top:4px; }
+  .head-row{ position:relative; z-index:1; display:flex; align-items:center; gap:12px; }
+  .head-ava-big{ width:100px; height:100px; border-radius:50%; object-fit:cover; background:#fff; flex-shrink:0; }
+  .head-row .head-text{ margin-top:10px; }
+  .head-row .head-title{ margin-top:0; }
+  .head-row .head-sub{ margin-top:2px; }
   .head-btn{
     background:transparent;border:0;cursor:pointer;padding:4px;border-radius:6px;
     display:flex;align-items:center;justify-content:center;line-height:0;
@@ -160,50 +142,81 @@
   /* ==========================================================================
      §6 · WELCOME VIEW   (first screen: intro text + "Start chat")
      ========================================================================== */
-  .welcome-body{padding:22px 20px 26px;display:flex;flex-direction:column;min-height:300px;}
+  #welcomeView{display:none;flex-direction:column;height:750px;max-height:calc(100vh - 48px);}
+  #welcomeView.active{display:flex;}
+  .welcome-body{flex:1;overflow-y:auto;padding:22px 20px 26px;display:flex;flex-direction:column;justify-content:space-between;}
   .welcome-body p{margin:0;font-size:14.5px;line-height:1.55;color:var(--ink-soft);}
   .welcome-body a{color:var(--ink);text-decoration:underline;}
-  .welcome-body .spacer{flex:1;min-height:24px;}
   .start-btn{
-    background:var(--ink);color:#fff;border:0;border-radius:999px;
+    background:linear-gradient(120deg,var(--brand),var(--brand-deep));color:#fff;border:0;border-radius:999px;
     padding:15px 20px;font-size:15px;font-weight:700;font-family:var(--font);
-    cursor:pointer;width:100%;transition:background .15s ease;
+    cursor:pointer;width:100%;transition:filter .15s ease;
   }
-  .start-btn:hover{background:#000;}
+  .start-btn:hover{filter:brightness(1.05);}
   .start-btn:focus-visible{outline:3px solid var(--brand);outline-offset:2px;}
 
   /* ==========================================================================
      §7 · CHAT VIEW — messages & bubbles   (scrolling conversation area)
      ========================================================================== */
-  .chat-view{display:none;flex-direction:column;height:560px;max-height:calc(100vh - 48px);position:relative;}
+  .chat-view{display:none;flex-direction:column;height:750px;max-height:calc(100vh - 48px);position:relative;}
   .chat-view.active{display:flex;}
-  .status{padding:12px 18px 4px;font-size:12.5px;color:#8a8a8a;}
   .messages{
     flex:1;overflow-y:auto;padding:8px 16px 14px;
     display:flex;flex-direction:column;gap:10px;
   }
-  .msg{max-width:82%;font-size:14px;line-height:1.5;border-radius:14px;padding:11px 14px;}
+  .msg{max-width:82%;font-size:15px;line-height:1.5;border-radius:16px;padding:11px 14px;}
   .msg.bot{
-    align-self:flex-start;background:#fff;border:1px solid var(--bubble-line);
-    color:var(--ink);border-top-left-radius:4px;
+    align-self:flex-start;background:var(--brand-tint);
+    color:var(--ink);border-top-left-radius:4px;border-bottom-left-radius:5px;
   }
   .msg.user{
-    align-self:flex-end;background:var(--brand);color:#fff;
-    border-top-right-radius:4px;
+    align-self:flex-end;background:linear-gradient(120deg,var(--brand),var(--brand-deep));color:#fff;
+    border-top-right-radius:4px;border-bottom-right-radius:5px;
   }
   .msg strong{font-weight:700;}
   .msg .lead{font-weight:700;}
   .msg.bot.img-msg{padding:0;border:0;background:transparent;max-width:70%;}
   .msg.bot.img-msg img{width:100%;display:block;border-radius:14px;}
 
+  /* Product result cards (image + name + price, link out to the product page) */
+  .product-cards-wrap{position:relative;margin:2px 0;}
+  .product-cards{
+    display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;
+    padding:2px 4px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  }
+  .product-cards::-webkit-scrollbar{display:none;}
+  .product-card{
+    scroll-snap-align:start;flex:0 0 264px;
+    border:1px solid var(--bubble-line);border-radius:12px;overflow:hidden;
+    text-decoration:none;color:var(--ink);background:#fff;transition:box-shadow .15s ease;
+  }
+  .product-card:hover{box-shadow:0 4px 14px rgba(0,0,0,.14);}
+  .product-card .thumb{width:100%;height:200px;object-fit:cover;display:block;background:#F3F1EC;}
+  .product-card .info{padding:8px 10px 10px;}
+  .product-card .name{
+    font-size:12.5px;font-weight:700;line-height:1.3;
+    display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
+  .product-card .price{font-size:13px;font-weight:700;color:var(--brand-deep);margin-top:4px;}
+  .card-nav{
+    position:absolute;top:88px;width:26px;height:26px;border-radius:50%;
+    background:rgba(17,20,24,.72);border:0;cursor:pointer;padding:0;
+    display:flex;align-items:center;justify-content:center;z-index:2;
+  }
+  .card-nav svg{width:14px;height:14px;stroke:#fff;fill:none;stroke-width:2.4;}
+  .card-nav.prev{left:-2px;}
+  .card-nav.next{right:-2px;}
+  .card-nav:hover{background:rgba(17,20,24,.9);}
+  .card-nav:focus-visible{outline:2px solid var(--brand);outline-offset:1px;}
+
   /* ==========================================================================
      §8 · QUICK-REPLY CHIPS   (the tappable topic pills under the greeting)
      ========================================================================== */
-  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 4px;}
+  .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 4px;}
   .chip{
-    background:var(--chip);border:0;border-radius:999px;
-    padding:10px 15px;font-size:13.5px;font-weight:700;font-family:var(--font);
-    color:var(--ink);cursor:pointer;transition:background .15s ease;
+    background:var(--chip);border:1px solid var(--brand-tint-2);border-radius:14px;
+    padding:12px 14px;font-size:12.5px;font-weight:700;font-family:var(--font);
+    color:var(--brand-deep);cursor:pointer;text-align:left;transition:background .15s ease;
   }
   .chip:hover{background:var(--chip-hover);}
   .chip:focus-visible{outline:2px solid var(--brand);outline-offset:2px;}
@@ -227,7 +240,7 @@
   .stars .star.filled{fill:var(--brand);stroke:var(--brand-deep);}
   .stars .count{margin-left:auto;font-size:13px;color:#9a9a9a;}
   .comment-box{
-    width:100%;min-height:84px;border:1px solid var(--line);border-radius:10px;
+    width:100%;min-height:84px;border:1px solid var(--brand-tint-2);border-radius:10px;
     padding:10px 12px;font-family:var(--font);font-size:14px;resize:vertical;outline:none;
   }
   .comment-box:focus{border-color:var(--brand);}
@@ -236,21 +249,22 @@
      §10 · COMPOSER   (the text input + send button, shown during a live chat)
      ========================================================================== */
   .composer{
-    border-top:1px solid var(--line);padding:10px 12px;
+    border-top:1px solid var(--brand-tint-2);padding:12px 16px 16px;
     display:flex;align-items:center;gap:8px;background:#fff;
   }
   .composer input{
-    flex:1;border:0;outline:none;font-size:14px;font-family:var(--font);
-    padding:10px 8px;color:var(--ink);background:transparent;
+    flex:1;border:1px solid var(--brand-tint-2);outline:none;font-size:13.5px;font-family:var(--font);
+    padding:11px 14px;color:var(--ink);background:var(--brand-tint);border-radius:14px;
   }
-  .composer input::placeholder{color:#9a9a9a;}
+  .composer input:focus{border-color:var(--brand);}
+  .composer input::placeholder{color:#8fa89c;}
   .send-btn{
-    background:transparent;border:0;cursor:pointer;padding:8px;border-radius:8px;
+    background:linear-gradient(120deg,var(--brand),var(--brand-deep));border:0;cursor:pointer;padding:0;
+    width:38px;height:38px;flex-shrink:0;border-radius:12px;
     display:flex;align-items:center;justify-content:center;line-height:0;
   }
-  .send-btn:hover{background:#f2f2f2;}
-  .send-btn svg{width:22px;height:22px;stroke:#7a7a7a;}
-  .send-btn.ready svg{stroke:var(--brand);}
+  .send-btn:hover{filter:brightness(1.05);}
+  .send-btn svg{width:16px;height:16px;stroke:#fff;}
   .send-btn:focus-visible{outline:2px solid var(--brand);outline-offset:1px;}
 
   /* ==========================================================================
@@ -263,15 +277,15 @@
     font-size:15px;font-weight:700;font-family:var(--font);cursor:not-allowed;
     background:#EDEDED;color:#A6A6A6;transition:background .15s ease,color .15s ease;
   }
-  .submit-btn.enabled{background:var(--ink);color:#fff;cursor:pointer;}
-  .submit-btn.enabled:hover{background:#000;}
+  .submit-btn.enabled{background:linear-gradient(120deg,var(--brand),var(--brand-deep));color:#fff;cursor:pointer;}
+  .submit-btn.enabled:hover{filter:brightness(1.05);}
 
   /* ==========================================================================
      §12 · TYPING INDICATOR   (the animated "…" while a reply is loading)
      ========================================================================== */
-  .typing{align-self:flex-start;display:flex;gap:4px;padding:13px 14px;
-    background:#fff;border:1px solid var(--bubble-line);border-radius:14px;border-top-left-radius:4px;}
-  .typing span{width:7px;height:7px;border-radius:50%;background:#bcbcbc;animation:blink 1.2s infinite;}
+  .typing{align-self:flex-start;display:flex;gap:4px;padding:10px 14px;
+    background:var(--brand-tint);border-radius:16px;border-bottom-left-radius:5px;}
+  .typing span{width:6px;height:6px;border-radius:50%;background:var(--brand);animation:blink 1.2s infinite;}
   .typing span:nth-child(2){animation-delay:.2s;}
   .typing span:nth-child(3){animation-delay:.4s;}
   @keyframes blink{0%,60%,100%{opacity:.3;}30%{opacity:1;}}
@@ -294,8 +308,8 @@
     width:100%;border-radius:999px;padding:14px 18px;font-size:15px;font-weight:700;
     font-family:var(--font);cursor:pointer;margin-top:10px;
   }
-  .modal .end{background:var(--ink);color:#fff;border:2px solid var(--ink);}
-  .modal .end:hover{background:#000;}
+  .modal .end{background:linear-gradient(120deg,var(--brand),var(--brand-deep));color:#fff;border:2px solid var(--brand-deep);}
+  .modal .end:hover{filter:brightness(1.05);}
   .modal .continue{background:#F4F4F4;color:var(--ink);border:1px solid var(--line);}
   .modal .continue:hover{background:#ececec;}
   .modal button:focus-visible{outline:3px solid var(--brand);outline-offset:2px;}
@@ -307,7 +321,7 @@
     .tiles{grid-template-columns:1fr;}
     .panel{right:8px;bottom:8px;width:calc(100vw - 16px);}
     .fab{right:16px;bottom:16px;}
-    .chat-view{height:min(600px, calc(100vh - 32px));}
+    .chat-view,#welcomeView{height:min(600px, calc(100vh - 32px));}
   }
   @media (prefers-reduced-motion:reduce){
     .panel,.fab{transition:none;}
@@ -320,20 +334,7 @@
   <!-- ==========================================================================
        HTML §1 · DEMO BACKDROP   (fake storefront — DELETE for production)
        ========================================================================== -->
-  <main class="page">
-    <div class="brandbar">
-      <span class="brandmark">IKEA</span>
-      <p>Demo storefront — the chatbot widget lives in the bottom-right corner ↘</p>
-    </div>
-    <h1>Bedroom</h1>
-    <p class="sub">Textiles, storage and everything in between.</p>
-    <div class="tiles">
-      <div class="tile"><div class="art">🛏️</div><div class="cap">Textiles &amp; rugs</div></div>
-      <div class="tile"><div class="art">🪟</div><div class="cap">Window treatments</div></div>
-      <div class="tile"><div class="art">🗄️</div><div class="cap">Storage furniture</div></div>
-    </div>
-    <p class="note">This page is just a backdrop. Click the button to open the chat.</p>
-  </main>
+
 
   <!-- ==========================================================================
        HTML §2 · FLOATING BUTTON (FAB)   (the launcher)
@@ -350,10 +351,14 @@
     <!-- ---- HTML §3 · WELCOME VIEW ---- -->
     <div id="welcomeView">
       <div class="panel-head">
-        <span class="title">Welcome to Qvira Chat!</span>
-        <button class="head-btn" id="closeWelcome" aria-label="Close chat">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-        </button>
+        <div class="head-top">
+          <div class="head-chip"><img class="head-ava dot-logo" src="logo.png" alt=""><span>Mr.Q</span></div>
+          <button class="head-btn" id="closeWelcome" aria-label="Close chat">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="head-title">Welcome to Q-VIRA Chat!</div>
+        <div class="head-sub">We usually reply within a few minutes</div>
       </div>
       <div class="welcome-body">
         <p>
@@ -364,7 +369,6 @@
           <a href="#" onclick="return false;">privacy notice</a>. Please share your feedback
           after the chat experience to help us improve our chat services.
         </p>
-        <div class="spacer"></div>
         <button class="start-btn" id="startChat">Start chat</button>
       </div>
     </div>
@@ -374,20 +378,24 @@
 
       <!-- header -->
       <div class="panel-head">
-        <span class="title">
-          <img class="dot-logo" src="logo.png" alt="Q-VIRA">
-          Mr.Q
-        </span>
-        <button class="head-btn" id="minimizeChat" aria-label="Minimize chat">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
-        </button>
-        <button class="head-btn" id="closeChat" aria-label="End chat">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-        </button>
+        <div class="head-actions chat-head-actions">
+          <button class="head-btn" id="minimizeChat" aria-label="Minimize chat">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <button class="head-btn" id="closeChat" aria-label="End chat">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="head-row">
+          <img class="head-ava-big dot-logo" src="logo.png" alt="">
+          <div class="head-text">
+            <div class="head-title">สวัสดีครับ ผมชื่อ Mr.Q</div>
+
+          </div>
+        </div>
       </div>
 
-      <!-- connection status + conversation -->
-      <div class="status" id="status">Chatbot Connected</div>
+      <!-- conversation -->
       <div class="messages" id="messages" aria-live="polite"></div>
 
       <!-- composer (shown during a live chat) -->
@@ -429,6 +437,14 @@
   const API_BASE    = 'http://localhost:8000';
   const USE_BACKEND = true;
 
+  // Uploaded icons/pictures come back from the admin panel as "/uploads/..."
+  // (relative to the API server, not this widget page's own origin), so they
+  // need API_BASE stitched on to actually resolve. Plain external URLs (the
+  // "paste a link" path) already work as-is and are left untouched.
+  function resolveMediaUrl(url){
+    return (typeof url === 'string' && url.indexOf('/uploads/') === 0) ? (API_BASE + url) : url;
+  }
+
   // ==========================================================================
   // JS §2 · ELEMENT REFERENCES
   // ==========================================================================
@@ -461,7 +477,11 @@
   let sessionId   = null;    // per-conversation id sent to the backend
   let awaiting    = false;   // true while a reply is in flight (blocks double-send)
 
-  let TOPICS = ['EMPTY','EMPTY','EMPTY','EMPTY','EMPTY'];
+  // Each topic is {label, answer}; answer is '' to ask the AI instead of a canned reply.
+  let TOPICS = [
+    { label: 'EMPTY', answer: '' }, { label: 'EMPTY', answer: '' }, { label: 'EMPTY', answer: '' },
+    { label: 'EMPTY', answer: '' }, { label: 'EMPTY', answer: '' }
+  ];
   // Each line is either {type:'text', content: htmlString} or {type:'image', content: imageUrl}.
   let GREETING_LINES = [
     { type:'text', content:'<span class="lead">สวัสดีครับ ผมชื่อ Mr.Q 🙋</span> ผู้ช่วยจาก Q-VIRA พิมพ์คำถามหรือสิ่งที่คุณกำลังมองหาเข้ามาได้เลยครับ' },
@@ -473,13 +493,18 @@
   // request fails, so the widget still greets customers offline.
   const configReady = USE_BACKEND
     ? fetch(API_BASE + '/config').then(function(r){ return r.ok ? r.json() : null; }).then(function(cfg){
-        if(cfg && Array.isArray(cfg.topics) && cfg.topics.length) TOPICS = cfg.topics;
+        if(cfg && Array.isArray(cfg.topics) && cfg.topics.length){
+          // Back-compat: older configs stored topics as plain label strings.
+          TOPICS = cfg.topics.map(function(t){ return typeof t === 'string' ? { label: t, answer: '' } : t; });
+        }
         if(cfg && Array.isArray(cfg.greeting_lines) && cfg.greeting_lines.length) GREETING_LINES = cfg.greeting_lines;
         if(cfg && cfg.fab_logo_url){
-          document.querySelectorAll('.fab-logo').forEach(function(img){ img.src = cfg.fab_logo_url; });
+          const fabUrl = resolveMediaUrl(cfg.fab_logo_url);
+          document.querySelectorAll('.fab-logo').forEach(function(img){ img.src = fabUrl; });
         }
         if(cfg && cfg.dot_logo_url){
-          document.querySelectorAll('.dot-logo').forEach(function(img){ img.src = cfg.dot_logo_url; });
+          const dotUrl = resolveMediaUrl(cfg.dot_logo_url);
+          document.querySelectorAll('.dot-logo').forEach(function(img){ img.src = dotUrl; });
         }
       }).catch(function(){})
     : Promise.resolve();
@@ -513,6 +538,35 @@
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   }
 
+  // Converts a small, safe subset of Markdown (**bold**, "* "/"- " bullet
+  // lists, [text](url) links) from the model's reply -- or a canned topic
+  // answer typed in the admin panel -- into real HTML instead of showing raw
+  // asterisks/brackets. Runs AFTER escapeHtml, so it only ever inserts the
+  // <strong>/<ul>/<li>/<a> tags below -- nothing in the source text can inject markup.
+  function formatBotReply(raw){
+    const text = escapeHtml(raw || '')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    const lines = text.split('\n');
+    const segments = [];
+    let currentList = null;
+    lines.forEach(function(line){
+      const bullet = line.match(/^\s*[*-]\s+(.+)/);
+      if(bullet){
+        if(!currentList){ currentList = []; segments.push({ type:'list', items: currentList }); }
+        currentList.push(bullet[1]);
+      } else {
+        currentList = null;
+        if(line.trim() !== '') segments.push({ type:'text', content: line });
+      }
+    });
+    return segments.map(function(seg){
+      return seg.type === 'list'
+        ? '<ul>' + seg.items.map(function(it){ return '<li>' + it + '</li>'; }).join('') + '</ul>'
+        : seg.content;
+    }).join('<br>').replace(/<br>(<ul>)/g, '$1').replace(/(<\/ul>)<br>/g, '$1');
+  }
+
   // ==========================================================================
   // JS §5 · PANEL OPEN / CLOSE
   // ==========================================================================
@@ -537,11 +591,11 @@
     setCloseIcon(false);
   }
   function showWelcome(){
-    welcomeView.style.display = 'block';
+    welcomeView.classList.add('active');
     chatView.classList.remove('active');
   }
   function showChat(){
-    welcomeView.style.display = 'none';
+    welcomeView.classList.remove('active');
     chatView.classList.add('active');
     if(!ended) setTimeout(()=>input.focus(), 60);
   }
@@ -622,7 +676,7 @@
     const el = document.createElement('div');
     el.className = 'msg bot img-msg';
     const img = document.createElement('img');
-    img.src = url;
+    img.src = resolveMediaUrl(url);
     img.alt = '';
     img.loading = 'lazy';
     el.appendChild(img);
@@ -639,17 +693,85 @@
   function addChips(){
     const wrap = document.createElement('div');
     wrap.className = 'chips';
-    TOPICS.forEach(function(label){
+    TOPICS.forEach(function(topic){
+      const label = topic.label;
+      const answer = topic.answer;
       const b = document.createElement('button');
       b.className = 'chip';
       b.textContent = label;
       b.addEventListener('click', function(){
         const clean = label.replace(/^[^\w]+/, '').trim();   // strip the leading emoji
         addUser(clean);
-        botReply(clean);
+        if(answer){
+          addBot(formatBotReply(answer));   // preset reply from the admin panel
+        } else {
+          botReply(clean);                  // no preset reply -- ask the AI instead
+        }
       });
       wrap.appendChild(b);
     });
+    messages.appendChild(wrap);
+    scrollDown();
+  }
+  function addProductCards(products){
+    if(!products || !products.length) return;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'product-cards-wrap';
+
+    const track = document.createElement('div');
+    track.className = 'product-cards';
+
+    products.forEach(function(p){
+      const a = document.createElement('a');
+      a.className = 'product-card';
+      a.href = p.product_url || '#';
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+
+      const img = document.createElement('img');
+      img.className = 'thumb';
+      img.src = p.image_url;
+      img.alt = p.product_name || '';
+      img.loading = 'lazy';
+      a.appendChild(img);
+
+      const info = document.createElement('div');
+      info.className = 'info';
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = p.product_name || '';
+      info.appendChild(name);
+      if(p.price){
+        const price = document.createElement('div');
+        price.className = 'price';
+        price.textContent = Number(p.price).toLocaleString('th-TH') + ' THB';
+        info.appendChild(price);
+      }
+      a.appendChild(info);
+
+      track.appendChild(a);
+    });
+
+    wrap.appendChild(track);
+
+    if(products.length > 1){
+      const prev = document.createElement('button');
+      prev.className = 'card-nav prev';
+      prev.setAttribute('aria-label', 'Previous products');
+      prev.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>';
+      prev.addEventListener('click', function(){ track.scrollBy({ left: -150, behavior: 'smooth' }); });
+
+      const next = document.createElement('button');
+      next.className = 'card-nav next';
+      next.setAttribute('aria-label', 'More products');
+      next.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+      next.addEventListener('click', function(){ track.scrollBy({ left: 150, behavior: 'smooth' }); });
+
+      wrap.appendChild(prev);
+      wrap.appendChild(next);
+    }
+
     messages.appendChild(wrap);
     scrollDown();
   }
@@ -701,8 +823,10 @@
         return;
       }
       const data = await r.json();
-      // model output is plain Thai text: escape it, then keep line breaks
-      addBot(escapeHtml(data.reply || '').replace(/\n/g, '<br>'));
+      // model output is plain Thai text with light Markdown (**bold**, "* " lists);
+      // formatBotReply escapes it first, then renders that small safe subset as HTML.
+      addBot(formatBotReply(data.reply));
+      addProductCards(data.sources);
     }catch(e){
       removeTyping();
       console.error(e);
@@ -717,30 +841,26 @@
   function mockReply(userText){
     const q = userText.toLowerCase();
     let reply;
-    if(/(hej|hello|hi|hey)/.test(q)){
-      reply = 'Hej! Happy to help. Ask me about products, delivery, opening hours or current offers.';
-    } else if(/family/.test(q)){
-      reply = 'IKEA Family is free to join and gives you member prices, free coffee/tea in store, and extra warranties. Want the sign-up link?';
+    if(/(hello|hi|hey)/.test(q)){
+      reply = 'Hello! Happy to help. Ask me about products, delivery, opening hours or current offers.';
+    } else if(/member/.test(q)){
+      reply = 'Membership is free to join and gives you member prices, exclusive perks, and extra warranties. Want the sign-up link?';
     } else if(/track|order/.test(q)){
       reply = 'To track your order, share your order number (starts with a few letters) and I\'ll pull up its status.';
     } else if(/claim/.test(q)){
       reply = 'Sorry to hear something\'s wrong. For a claim I\'ll need your order number and a short description of the issue.';
     } else if(/spare|part/.test(q)){
-      reply = 'Spare parts (screws, fittings, etc.) are free for most products. Tell me the product name and article number.';
+      reply = 'Spare parts are free for most products. Tell me the product name and article number.';
     } else if(/return/.test(q)){
-      reply = 'You can return most items within 365 days with proof of purchase. Assembled furniture is fine if it\'s in resalable condition.';
-    } else if(/malm/.test(q)){
-      reply = '<strong>MALM</strong> is 20% off until July 5th — <strong>in-store only</strong>. Want me to check stock near you?';
-    } else if(/billy/.test(q)){
-      reply = '<strong>BILLY</strong> bookcase comes in several widths and finishes and can be extended with a height extension unit.';
+      reply = 'You can return most items within 365 days with proof of purchase.';
     } else if(/(deliver|shipping|ship)/.test(q)){
       reply = 'Home delivery is available at checkout. The exact fee depends on parcel size and postcode — shown before you pay.';
     } else if(/(hour|open|close|time)/.test(q)){
       reply = 'Most stores open 10:00–21:00 on weekdays. Tell me your city and I\'ll confirm exact hours.';
-    } else if(/(thank|thanks|tack)/.test(q)){
+    } else if(/(thank|thanks)/.test(q)){
       reply = 'You\'re welcome! Anything else I can help with? 🙂';
     } else {
-      reply = 'Thanks for your message! In this demo I answer a few sample topics — try a chip above, or ask about MALM, delivery, or returns.';
+      reply = 'Thanks for your message! In this demo I answer a few sample topics — try a chip above, or ask about delivery or returns.';
     }
     const t = showTyping();
     const delay = 650 + Math.min(userText.length * 25, 900);
@@ -792,8 +912,6 @@
     fb.innerHTML =
       '<h3>Help us to get better by leaving us feedback.</h3>' +
       '<p>Would you like to share how you experienced chatting with our Chatbot?</p>' +
-      '<p><strong>Psst!</strong> Shopping is easy with IKEA App. Download the app from ' +
-      '<a href="#" onclick="return false;">AppStore</a> or <a href="#" onclick="return false;">Google Play</a>.</p>' +
       '<div class="rate-label">Please rate your experience with the Chatbot.</div>' +
       '<div class="stars" id="stars">' +
         starSvg(1)+starSvg(2)+starSvg(3)+starSvg(4)+starSvg(5) +

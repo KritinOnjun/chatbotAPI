@@ -2,11 +2,11 @@
   "greeting_lines": [
     {
       "type": "text",
-      "content": "<span class=\"lead\">สวัสดีครับ ผมชื่อ Mr.Q 🙋</span> ผู้ช่วยจาก Q-VIRA พิมพ์คำถามหรือสิ่งที่คุณกำลังมองหาเข้ามาได้เลยครับ"
+      "content": "<span class=\"lead\">สวัสดีครับ ผมชื่อ Mr.Q 😊</span> <br>ผู้ช่วยจาก    Q-VIRA พิมพ์คำถามหรือ<br>สิ่งที่คุณกำลังมองหาเข้ามาได้เลยครับ"
     },
     {
       "type": "text",
-      "content": "Q-VIRA คือผลิตภัณฑ์จากเส้นใยนวัตกรรมที่ช่วย<strong>ยับยั้งแบคทีเรียและลดกลิ่นอับ</strong> ครอบคลุมทั้งเครื่องนอน ผ้าขนหนู และของใช้สัตว์เลี้ยง 🛏️🐾"
+      "content": "Q-VIRA คือผลิตภัณฑ์จากเส้นใยนวัตกรรม <strong>Zinc-Ions</strong> ที่ช่วย<strong>ยับยั้งไวรัส แบคทีเรีย เชื้อราและลดกลิ่นอับ</strong> ผ่านการรับรองจาก LAB ระดับโลก มาตรฐาน ISO-18184 ครอบคลุมในชีวิตประจำวันและกีฬา อาทิเครื่องนอน ผ้าขนหนู และของใช้สัตว์เลี้ยง"
     },
     {
       "type": "text",
@@ -14,12 +14,31 @@
     },
     {
       "type": "image",
-      "content": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/57/Zusammengelegte_Handt%C3%BCcher.jpg/250px-Zusammengelegte_Handt%C3%BCcher.jpg"
+      "content": "https://scontent.fbkk12-3.fna.fbcdn.net/v/t39.30808-6/736248697_1046646071390386_3451537599698999074_n.jpg?stp=dst-jpg_tt6&cstp=mx1638x2048&ctp=s640x640&_nc_cat=102&ccb=1-7&_nc_sid=127cfc&_nc_ohc=i5yWS4_i0_EQ7kNvwHM9WzS&_nc_oc=Adr0lGRyDdE6WSYncF1-Z3G_4xRROWpSP1liPZpBD0T86YnHQbF233qnmHBZFaFThCFFpu8Uh1DXrauZ0fKrHO6Q&_nc_zt=23&_nc_ht=scontent.fbkk12-3.fna&_nc_gid=SBWMzMCBU6QsjayXnQCKqw&_nc_ss=7b2a8&oh=00_AQA1-0JTkDxk6nP17TlCAyIOjEsvrj_BIzzCn9-DrmntuA&oe=6A63A29D"
     }
   ],
   "topics": [
-    "📦 Track your order"
+    {
+      "label": "📦 Track your order",
+      "answer": ""
+    },
+    {
+      "label": "Q-vira คืออะไร",
+      "answer": "Q-VIRA (คิว-ไวร่า) 🧬\n𝙌-𝙑𝙄𝙍𝘼 นวัตกรรมเส้นใย HealthTech มีประสิทธิภาพสูงด้วยเทคโนโลยี Zinc-Ions 🧬ที่ถูกออกแบบให้ฝังลึกเข้าไปในเส้นใย มีคุณสมบัติในการกำจัด ไวรัส แบคทีเรีย และเชื้อรา 🦠 ได้สูงสุดถึง 99% ✅ ได้รับการรับรองจากLABระดับโลก\nคุณสมบัติพิเศษ ✨\n✅ กำจัดไวรัส แบคทีเรีย เชื้อรา ได้กว่า 99%\n✅ ยังคงประสิทธิภาพแม้ผ่านการซักกว่า 150 ครั้ง ทดสอบโดย THTI\n✅ ผ่านการรับรองจาก LAB ระดับโลก  โดย Nelson Labs , SGS , MSL ทดสอบภายใต้มาตรฐาน  ISO-18184\n✅ ทำงานทันทีแม้ในที่มืด ไม่ต้องใช้แสงสว่าง หรือ UV"
+    },
+    {
+      "label": "admin",
+      "answer": ""
+    },
+    {
+      "label": "😗Promotion",
+      "answer": ""
+    },
+    {
+      "label": "🤖member",
+      "answer": "ดูข้อมูลสมาชิกของคุณได้ที่นี่: [click the link here](https://24care.shop/my-account/)"
+    }
   ],
-  "fab_logo_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRTv_jAGtFG7BoYh-geHG1FHLykz4N_eets2DEZ73CaxUhMWtogHoh5Bcs&s=10",
-  "dot_logo_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRTv_jAGtFG7BoYh-geHG1FHLykz4N_eets2DEZ73CaxUhMWtogHoh5Bcs&s=10"
+  "fab_logo_url": "/uploads/432a4c92ede84c95b52c0c90eb4e3ef4.gif",
+  "dot_logo_url": "/uploads/2da6de1f8f5a46cda4c2720f4924014e.gif"
 }
