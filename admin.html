@@ -285,7 +285,7 @@
     } else {
       const field = document.createElement('textarea');
       field.className = 'greeting-field';
-      field.placeholder = 'Greeting bubble text (HTML allowed)';
+      field.placeholder = 'Greeting bubble text (basic formatting allowed: <b> <i> <strong> <em> <a> <br> <span>; other tags are stripped on save)';
       field.value = value || '';
       row.appendChild(field);
     }

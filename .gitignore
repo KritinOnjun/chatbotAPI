@@ -4,3 +4,4 @@ __pycache__/
 .env.local
 data/chroma_db/
 data/uploads/
+.wp-test/

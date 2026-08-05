@@ -37,8 +37,10 @@ import re
 import threading
 import time
 import uuid
+from collections import defaultdict, deque
 
-from fastapi import Cookie, Depends, FastAPI, File, HTTPException, Response, UploadFile
+import nh3
+from fastapi import Cookie, Depends, FastAPI, File, Header, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -77,6 +79,22 @@ PRICE_MENTION_RE = re.compile(r"(?:฿\s*(\d+(?:\.\d+)?))|(\d+(?:\.\d+)?)\s*(?:�
 # ALLOWED_ORIGINS = ["https://24care.shop", "https://www.24care.shop"]
 ALLOWED_ORIGINS = ["*"]
 
+# Shared secret the widget must send as an "X-API-Key" header on /chat,
+# /reset, /config. Set in .env.local and put the same value in the WordPress
+# plugin's "API key" settings field. Left unset, these endpoints stay open
+# (matches the previous behavior) -- but anyone can then script requests
+# straight at your Gemini-backed /chat and run up your API bill, so set this
+# before going live on a public server.
+WIDGET_API_KEY = os.environ.get("WIDGET_API_KEY", "")
+MAX_MESSAGE_LENGTH = 2000
+
+if not WIDGET_API_KEY:
+    print(
+        "WARNING: WIDGET_API_KEY not set -- /chat, /reset, and /config accept "
+        "requests from anyone. Set WIDGET_API_KEY in .env.local and put the "
+        "same value in the WordPress plugin's 'API key' field to lock these down."
+    )
+
 # ---------------------------------------------------------------------------
 # Admin panel -- single hardcoded admin, no user database. Credentials and the
 # session-signing secret come from the environment (set them in .env.local),
@@ -85,7 +103,10 @@ ALLOWED_ORIGINS = ["*"]
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 ADMIN_SESSION_SECRET = os.environ.get("ADMIN_SESSION_SECRET", "")
-ADMIN_COOKIE_SECURE = os.environ.get("ADMIN_COOKIE_SECURE", "false").lower() == "true"
+# Defaults to secure (cookie only sent over HTTPS) since this runs on a real
+# server in production. Set ADMIN_COOKIE_SECURE=false in .env.local only for
+# local dev over plain http (e.g. via run_dev.sh).
+ADMIN_COOKIE_SECURE = os.environ.get("ADMIN_COOKIE_SECURE", "true").lower() == "true"
 ADMIN_SESSION_TTL_SECONDS = 12 * 3600  # 12 hours
 
 if not (ADMIN_USERNAME and ADMIN_PASSWORD and ADMIN_SESSION_SECRET):
@@ -122,8 +143,8 @@ DEFAULT_WIDGET_CONFIG = {
         },
     ],
     "topics": [],
-    "fab_logo_url": "logo.png",
-    "dot_logo_url": "logo.png",
+    "fab_logo_url": "logo.gif",
+    "dot_logo_url": "logo.gif",
 }
 
 # ---------------------------------------------------------------------------
@@ -212,6 +233,77 @@ def verify_session_token(token: str) -> bool:
 def require_admin(admin_session: str | None = Cookie(default=None)) -> None:
     if not admin_session or not verify_session_token(admin_session):
         raise HTTPException(status_code=401, detail="Not authenticated")
+
+
+def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
+    """Guards /chat, /reset, /config. No-op if WIDGET_API_KEY isn't configured,
+    so the endpoints stay open until an operator opts in."""
+    if not WIDGET_API_KEY:
+        return
+    if not x_api_key or not hmac.compare_digest(x_api_key, WIDGET_API_KEY):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+
+
+# ---------------------------------------------------------------------------
+# Rate limiting -- in-memory per-IP sliding window. Same single-worker
+# assumption as SESSIONS/LOCKS above (fine for "one small shop on one
+# uvicorn worker"); move to Redis if this ever runs with multiple workers.
+# ---------------------------------------------------------------------------
+RATE_LIMIT_WINDOWS: dict[str, deque] = defaultdict(deque)
+_rate_limit_guard = threading.Lock()
+
+
+def _rate_limited(key: str, max_requests: int, window_seconds: int) -> bool:
+    now = time.time()
+    with _rate_limit_guard:
+        window = RATE_LIMIT_WINDOWS[key]
+        while window and window[0] <= now - window_seconds:
+            window.popleft()
+        if len(window) >= max_requests:
+            return True
+        window.append(now)
+        return False
+
+
+def client_ip(request: Request) -> str:
+    """Real client IP behind a reverse proxy (nginx, etc.) comes in via
+    X-Forwarded-For; fall back to the direct connection for local dev."""
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def require_chat_rate_limit(request: Request) -> None:
+    if _rate_limited(f"chat:{client_ip(request)}", max_requests=20, window_seconds=60):
+        raise HTTPException(status_code=429, detail="Too many messages -- please slow down.")
+
+
+def require_login_rate_limit(request: Request) -> None:
+    if _rate_limited(f"login:{client_ip(request)}", max_requests=5, window_seconds=900):
+        raise HTTPException(status_code=429, detail="Too many login attempts -- try again later.")
+
+
+# ---------------------------------------------------------------------------
+# Greeting-line HTML sanitization -- the admin panel lets greeting bubbles use
+# a bit of HTML (e.g. <span class="lead">), but that HTML is rendered as raw
+# innerHTML on every page of the site via the WordPress plugin. Stripping it
+# down to a safe formatting subset means a compromised/phished admin session
+# can't be used to plant a site-wide <script> payload.
+# ---------------------------------------------------------------------------
+ALLOWED_GREETING_TAGS = {"span", "strong", "b", "i", "em", "br", "a"}
+# "rel" is deliberately not allowed here -- link_rel below forces
+# rel="noopener noreferrer" on every link instead of trusting admin input.
+ALLOWED_GREETING_ATTRS = {"span": {"class"}, "a": {"href", "target"}}
+
+
+def sanitize_greeting_html(html: str) -> str:
+    return nh3.clean(
+        html,
+        tags=ALLOWED_GREETING_TAGS,
+        attributes=ALLOWED_GREETING_ATTRS,
+        link_rel="noopener noreferrer",
+    )
 
 
 def load_widget_config() -> dict:
@@ -323,13 +415,13 @@ def health():
     return {"status": "ok"}
 
 
-@app.get("/config")
+@app.get("/config", dependencies=[Depends(require_api_key)])
 def get_config():
     """Public: the widget fetches greeting lines + quick-reply chips from here."""
     return load_widget_config()
 
 
-@app.post("/admin/login")
+@app.post("/admin/login", dependencies=[Depends(require_login_rate_limit)])
 def admin_login(req: LoginRequest, response: Response):
     valid = bool(ADMIN_USERNAME and ADMIN_PASSWORD) and hmac.compare_digest(
         req.username, ADMIN_USERNAME
@@ -361,6 +453,9 @@ def get_admin_config():
 @app.post("/admin/config", dependencies=[Depends(require_admin)])
 def update_admin_config(cfg: WidgetConfig):
     new_data = cfg.model_dump()
+    for line in new_data.get("greeting_lines", []):
+        if line.get("type") == "text":
+            line["content"] = sanitize_greeting_html(line["content"])
     # Clean up uploaded files that this save just stopped referencing (e.g. an
     # icon or greeting picture that got replaced), but keep any still in use
     # elsewhere in the config (the same upload can be reused in two fields).
@@ -421,7 +516,7 @@ def admin_page():
         return f.read()
 
 
-@app.post("/reset")
+@app.post("/reset", dependencies=[Depends(require_api_key)])
 def reset(req: ResetRequest):
     """Called when the user ends the chat -- drops that session's history."""
     with get_lock(req.session_id):
@@ -429,7 +524,7 @@ def reset(req: ResetRequest):
     return {"status": "reset"}
 
 
-@app.post("/chat")
+@app.post("/chat", dependencies=[Depends(require_api_key), Depends(require_chat_rate_limit)])
 def chat(req: ChatRequest):
     """
     One turn of conversation. Mirrors the body of the while-loop in chatbot.py:
@@ -438,6 +533,10 @@ def chat(req: ChatRequest):
     message = req.message.strip()
     if not message:
         return {"reply": "กรุณาพิมพ์คำถามของคุณได้เลยครับ 😊", "sources": []}
+    if len(message) > MAX_MESSAGE_LENGTH:
+        raise HTTPException(
+            status_code=400, detail=f"Message is too long (max {MAX_MESSAGE_LENGTH} characters)."
+        )
 
     # Serialize turns within a single session (across sessions they run in
     # parallel via FastAPI's threadpool, since these endpoints are sync `def`).

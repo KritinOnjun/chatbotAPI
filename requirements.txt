@@ -12,6 +12,7 @@ jq
 fastapi
 uvicorn[standard]
 python-multipart   # needed for admin file/image uploads
+nh3                # sanitizes admin-entered greeting HTML before it's saved
 
 # For Excel data source (preprocess_data.py DATA_SOURCE_TYPE = "excel")
 openpyxl
