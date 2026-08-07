@@ -790,27 +790,5 @@
         "variant": "HERO PRODUCT",
         "notes": "Unknown",
         "is_bundle": false
-    },
-    {
-        "product_id": "PROD-MRDB91SC",
-        "product_name": "พรมเช็ดเท้า FLIKX",
-        "category": "พรมเช็ดเท้า",
-        "brand": "FLIKX",
-        "color": "ขาว",
-        "size_label": "",
-        "price": 1200,
-        "price_promo": null,
-        "image_url": "",
-        "product_url": "",
-        "width_in": 155,
-        "length_in": 155,
-        "material": "เส้นใย Q-VIRA Cotton Blend",
-        "description": "FLIKX Q-VIRA Cotton Towel ผ้าขนหนูเช็ดหน้าคอตตอนเพื่อสุขอนามัย นุ่ม ซับน้ำดี ลดกลิ่นอับ ด้วยนวัตกรรม Q-VIRA Zinc-Ions ฝังในเส้นใย เหมาะกับการใช้ทุกวันหลังอาบน้ำหรือออกกำลังกาย ขนาด 12x12 นิ้ว มีสีขาว เทา ครีม",
-        "use_case": "เช็ดเท้าตอนเท้าเปียก",
-        "care_instructions": "ซักด้วยน้ำอุ่น / ใช้น้ำยาฟอกขาวชนิด Non-Chlorine / อบแห้งเครื่องที่อุณหภูมิสูง / ห้ามรีด",
-        "caution": "ซักแยกผ้าขาวและผ้าสี หลีกเลี่ยงการใช้สารฟอกขาว หลีกเลี่ยงความร้อนสูง",
-        "variant": "",
-        "notes": "",
-        "is_bundle": false
     }
 ]

@@ -56,7 +56,7 @@
   .msg.ok{color:var(--brand-deep);}
   .msg.err{color:var(--danger);}
   .topbar{display:flex; justify-content:space-between; align-items:center;}
-  #editorView, #productsView{display:none;}
+  #editorView, #productsView, #feedbackView{display:none;}
   .card.wide{max-width:760px;}
   #productSearch{margin-bottom:12px;}
   .product-card{border:1px solid var(--line); border-radius:8px; margin-bottom:10px; overflow:hidden;}
@@ -66,7 +66,6 @@
   }
   .product-card summary::-webkit-details-marker{display:none;}
   .product-title{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-  .product-id-badge{font-weight:400; font-size:11.5px; color:var(--ink-soft);}
   .product-body{display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; padding:14px 12px;}
   .field{display:flex; flex-direction:column; gap:4px;}
   .field label{font-size:12px; font-weight:600; margin:0; color:var(--ink-soft);}
@@ -93,6 +92,16 @@
   .upload-status{font-size:12px; margin-top:4px; min-height:14px;}
   .upload-status.ok{color:var(--brand-deep);}
   .upload-status.err{color:var(--danger);}
+  .feedback-row{
+    display:flex; justify-content:space-between; align-items:flex-start; gap:12px;
+    border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:8px;
+  }
+  .feedback-main{flex:1; min-width:0;}
+  .feedback-stars{font-size:15px; color:#D9A400; letter-spacing:1px; white-space:nowrap;}
+  .feedback-comment{font-size:13.5px; color:var(--ink); white-space:pre-wrap; margin-top:4px;}
+  .feedback-comment.empty{color:var(--ink-soft); font-style:italic;}
+  .feedback-date{font-size:11.5px; color:var(--ink-soft); white-space:nowrap; flex-shrink:0;}
+  .feedback-empty{color:var(--ink-soft); font-size:13.5px;}
 </style>
 </head>
 <body>
@@ -148,6 +157,11 @@
     <div id="topicRows"></div>
     <button class="add-btn" id="addTopic">+ Add topic</button>
 
+    <label for="chipColor">Default quick-reply chip color (used for new chips; each chip above can override it)</label>
+    <div class="row">
+      <input type="color" id="chipColor" style="width:60px;height:38px;padding:2px;flex:0 0 auto;">
+    </div>
+
     <button class="primary-btn" id="saveBtn">Save changes</button>
     <div class="msg" id="saveMsg"></div>
   </div>
@@ -171,6 +185,18 @@
     <div class="msg" id="rebuildMsg"></div>
   </div>
 
+  <div class="card wide" id="feedbackView">
+    <div class="topbar">
+      <div>
+        <h1>Feedback</h1>
+        <p class="sub">Star ratings and comments submitted at the end of a chat, newest first.</p>
+      </div>
+      <button class="link-btn" id="refreshFeedbackBtn">Refresh</button>
+    </div>
+
+    <div id="feedbackRows"></div>
+  </div>
+
 <script>
 (function(){
   const loginView   = document.getElementById('loginView');
@@ -189,6 +215,7 @@
   const addGreetingLine = document.getElementById('addGreetingLine');
   const addGreetingImage= document.getElementById('addGreetingImage');
   const addTopic        = document.getElementById('addTopic');
+  const chipColor       = document.getElementById('chipColor');
   const saveBtn         = document.getElementById('saveBtn');
   const saveMsg         = document.getElementById('saveMsg');
 
@@ -201,8 +228,12 @@
   const rebuildBtn      = document.getElementById('rebuildBtn');
   const rebuildMsg      = document.getElementById('rebuildMsg');
 
-  // ---- topic chip rows: label + optional canned answer ----
-  function addTopicRow(label, answer){
+  const feedbackView       = document.getElementById('feedbackView');
+  const feedbackRows       = document.getElementById('feedbackRows');
+  const refreshFeedbackBtn = document.getElementById('refreshFeedbackBtn');
+
+  // ---- topic chip rows: label + optional canned answer + optional color ----
+  function addTopicRow(label, answer, color){
     const row = document.createElement('div');
     row.className = 'topic-row';
 
@@ -223,9 +254,23 @@
     answerInput.placeholder = 'Preset reply shown instantly when this chip is tapped (optional)';
     answerInput.value = answer || '';
 
+    const colorRow = document.createElement('div');
+    colorRow.style.cssText = 'display:flex; align-items:center; gap:8px;';
+    const colorLabel = document.createElement('label');
+    colorLabel.textContent = 'Chip color';
+    colorLabel.style.margin = '0';
+    const colorInput = document.createElement('input');
+    colorInput.type = 'color';
+    colorInput.className = 'topic-color';
+    colorInput.style.cssText = 'width:44px;height:30px;padding:2px;';
+    colorInput.value = color || '#EAF7F0';
+    colorRow.appendChild(colorLabel);
+    colorRow.appendChild(colorInput);
+
     fields.appendChild(labelInput);
     fields.appendChild(answerLabel);
     fields.appendChild(answerInput);
+    fields.appendChild(colorRow);
 
     const remove = document.createElement('button');
     remove.className = 'remove-btn';
@@ -241,7 +286,8 @@
     return Array.from(topicRows.children).map(function(row){
       const label = row.querySelector('.topic-label').value.trim();
       const answer = row.querySelector('.topic-answer').value.trim();
-      return label ? { label: label, answer: answer } : null;
+      const color = row.querySelector('.topic-color').value;
+      return label ? { label: label, answer: answer, color: color } : null;
     }).filter(Boolean);
   }
 
@@ -358,6 +404,7 @@
     const cfg = await r.json();
     fabLogoUrl.value = cfg.fab_logo_url || '';
     dotLogoUrl.value = cfg.dot_logo_url || '';
+    chipColor.value = cfg.chip_color || '#EAF7F0';
     syncLogoPreview(fabLogoUrl, fabLogoPreview);
     syncLogoPreview(dotLogoUrl, dotLogoPreview);
     greetingRows.innerHTML = '';
@@ -365,13 +412,14 @@
     (cfg.greeting_lines || []).forEach(line => addGreetingRow(line.type === 'image' ? 'image' : 'text', line.content));
     (cfg.topics || []).forEach(function(topic){
       // Back-compat: older configs stored topics as plain strings.
-      if(typeof topic === 'string') addTopicRow(topic, '');
-      else addTopicRow(topic.label, topic.answer);
+      if(typeof topic === 'string') addTopicRow(topic, '', cfg.chip_color);
+      else addTopicRow(topic.label, topic.answer, topic.color || cfg.chip_color);
     });
   }
 
   // ---- product catalog: one <details> card per product, plain fields ----
   const PRODUCT_FIELDS = [
+    { key:'product_id',        label:'Product ID',                    type:'text' },
     { key:'product_name',      label:'Product name',                  type:'text',     full:true },
     { key:'category',          label:'Category',                      type:'text' },
     { key:'brand',             label:'Brand',                         type:'text' },
@@ -399,18 +447,15 @@
 
   function addProductRow(product, opts){
     product = product || {};
+    if(!product.product_id) product.product_id = newProductId();
     const details = document.createElement('details');
     details.className = 'product-card';
-    details.dataset.productId = product.product_id || newProductId();
     if(opts && opts.open) details.open = true;
 
     const summary = document.createElement('summary');
     const titleSpan = document.createElement('span');
     titleSpan.className = 'product-title';
     titleSpan.textContent = product.product_name || '(untitled product)';
-    const idBadge = document.createElement('span');
-    idBadge.className = 'product-id-badge';
-    idBadge.textContent = details.dataset.productId;
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
     removeBtn.className = 'remove-btn';
@@ -421,7 +466,6 @@
       details.remove();
     });
     summary.appendChild(titleSpan);
-    summary.appendChild(idBadge);
     summary.appendChild(removeBtn);
     details.appendChild(summary);
 
@@ -481,7 +525,7 @@
 
   function productValues(){
     return Array.from(productRows.children).map(function(details){
-      const obj = { product_id: details.dataset.productId };
+      const obj = {};
       PRODUCT_FIELDS.forEach(function(f){
         const input = details.querySelector('[data-field="' + f.key + '"]');
         if(f.type === 'checkbox'){
@@ -503,6 +547,50 @@
     productRows.innerHTML = '';
     products.forEach(function(p){ addProductRow(p); });
   }
+
+  // ---- feedback: read-only list of star ratings + comments ----
+  function renderFeedback(items){
+    feedbackRows.innerHTML = '';
+    if(!items.length){
+      feedbackRows.innerHTML = '<div class="feedback-empty">No feedback yet.</div>';
+      return;
+    }
+    items.forEach(function(entry){
+      const row = document.createElement('div');
+      row.className = 'feedback-row';
+
+      const main = document.createElement('div');
+      main.className = 'feedback-main';
+      const stars = document.createElement('div');
+      stars.className = 'feedback-stars';
+      const r = Math.max(0, Math.min(5, entry.rating || 0));
+      stars.textContent = '★'.repeat(r) + '☆'.repeat(5 - r);
+      main.appendChild(stars);
+      const comment = document.createElement('div');
+      comment.className = 'feedback-comment' + (entry.comment ? '' : ' empty');
+      comment.textContent = entry.comment || 'No comment left.';
+      main.appendChild(comment);
+      row.appendChild(main);
+
+      const date = document.createElement('div');
+      date.className = 'feedback-date';
+      const d = entry.created_at ? new Date(entry.created_at) : null;
+      date.textContent = (d && !isNaN(d)) ? d.toLocaleString() : (entry.created_at || '');
+      row.appendChild(date);
+
+      feedbackRows.appendChild(row);
+    });
+  }
+
+  async function loadFeedback(){
+    const r = await fetch('/admin/feedback', { credentials: 'same-origin' });
+    if(!r.ok) throw new Error('unauthorized');
+    renderFeedback(await r.json());
+  }
+
+  refreshFeedbackBtn.addEventListener('click', function(){
+    loadFeedback().catch(function(){});
+  });
 
   productSearch.addEventListener('input', function(){
     const q = productSearch.value.trim().toLowerCase();
@@ -562,13 +650,16 @@
     try{
       await loadConfig();
       await loadProducts();
+      await loadFeedback();
       loginView.style.display = 'none';
       editorView.style.display = 'block';
       productsView.style.display = 'block';
+      feedbackView.style.display = 'block';
     }catch(e){
       loginView.style.display = 'block';
       editorView.style.display = 'none';
       productsView.style.display = 'none';
+      feedbackView.style.display = 'none';
     }
   }
 
@@ -598,6 +689,7 @@
     await fetch('/admin/logout', { method:'POST', credentials:'same-origin' }).catch(()=>{});
     editorView.style.display = 'none';
     productsView.style.display = 'none';
+    feedbackView.style.display = 'none';
     loginView.style.display = 'block';
   });
 
@@ -608,7 +700,7 @@
     addGreetingRow('image', '');
   });
   addTopic.addEventListener('click', function(){
-    addTopicRow('', '');
+    addTopicRow('', '', chipColor.value);
   });
 
   saveBtn.addEventListener('click', async function(){
@@ -617,7 +709,8 @@
       fab_logo_url: fabLogoUrl.value.trim(),
       dot_logo_url: dotLogoUrl.value.trim(),
       greeting_lines: greetingValues(),
-      topics: topicValues()
+      topics: topicValues(),
+      chip_color: chipColor.value
     };
     try{
       const r = await fetch('/admin/config', {

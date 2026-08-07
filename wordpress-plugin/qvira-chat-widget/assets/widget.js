@@ -37,10 +37,7 @@
     // ------------------------------------------------------------------
     var fab          = root.querySelector('#qvira-fab');
     var panel        = root.querySelector('#qvira-panel');
-    var welcomeView  = root.querySelector('#qvira-welcomeView');
     var chatView     = root.querySelector('#qvira-chatView');
-    var startChat    = root.querySelector('#qvira-startChat');
-    var closeWelcome = root.querySelector('#qvira-closeWelcome');
     var closeChat    = root.querySelector('#qvira-closeChat');
     var minimizeChat = root.querySelector('#qvira-minimizeChat');
     var messages     = root.querySelector('#qvira-messages');
@@ -83,6 +80,9 @@
           if (c && c.dot_logo_url) {
             var dotUrl = resolveMediaUrl(c.dot_logo_url);
             root.querySelectorAll('.dot-logo').forEach(function (img) { img.src = dotUrl; });
+          }
+          if (c && c.chip_color) {
+            root.style.setProperty('--chip', c.chip_color);
           }
         }).catch(function () {})
       : Promise.resolve();
@@ -136,7 +136,8 @@
       panel.classList.add('open');
       fab.style.display = 'none';
       fab.setAttribute('aria-expanded', 'true');
-      if (chatStarted) { showChat(); } else { showWelcome(); }
+      showChat();
+      startSession();
     }
     function minimizePanel() {
       panel.classList.remove('open');
@@ -151,12 +152,7 @@
       surveyFooter.classList.remove('show');
       setCloseIcon(false);
     }
-    function showWelcome() {
-      welcomeView.classList.add('active');
-      chatView.classList.remove('active');
-    }
     function showChat() {
-      welcomeView.classList.remove('active');
       chatView.classList.add('active');
       if (!ended) setTimeout(function () { input.focus(); }, 60);
     }
@@ -166,7 +162,6 @@
     // ------------------------------------------------------------------
     fab.addEventListener('click', openPanel);
     minimizeChat.addEventListener('click', minimizePanel);
-    closeWelcome.addEventListener('click', function () { minimizePanel(); });
 
     closeChat.addEventListener('click', function () {
       if (ended) { minimizePanel(); resetSession(); }
@@ -199,9 +194,9 @@
     // ------------------------------------------------------------------
     // §7 · START SESSION + GREETING
     // ------------------------------------------------------------------
-    startChat.addEventListener('click', function () {
+    function startSession() {
+      if (chatStarted) return;
       chatStarted = true;
-      showChat();
       if (!greeted) {
         greeted = true;
         newSession();
@@ -215,7 +210,7 @@
           });
         });
       }
-    });
+    }
 
     // ------------------------------------------------------------------
     // §8 · MESSAGE RENDERING HELPERS
@@ -257,6 +252,7 @@
         var b = document.createElement('button');
         b.className = 'chip';
         b.textContent = label;
+        if (topic.color) b.style.background = topic.color;
         b.addEventListener('click', function () {
           var clean = label.replace(/^[^\w]+/, '').trim();
           addUser(clean);
@@ -328,13 +324,6 @@
       }
 
       messages.appendChild(wrap);
-      scrollDown();
-    }
-    function addSys(text, muted) {
-      var el = document.createElement('div');
-      el.className = 'sys' + (muted ? ' muted' : '');
-      el.textContent = text;
-      messages.appendChild(el);
       scrollDown();
     }
     function showTyping() {
@@ -420,15 +409,10 @@
       composer.style.display = 'none';
       setCloseIcon(true);
 
-      addSys('Chatbot has left the conversation', true);
-      addSys('Chat ended', true);
-
       var fb = document.createElement('div');
       fb.className = 'feedback';
       fb.innerHTML =
-        '<h3>Help us to get better by leaving us feedback.</h3>' +
-        '<p>Would you like to share how you experienced chatting with our Chatbot?</p>' +
-        '<div class="rate-label">Please rate your experience with the Chatbot.</div>' +
+        '<div class="rate-label">Share your feedback.</div>' +
         '<div class="stars" id="qvira-stars">' +
           starSvg(1) + starSvg(2) + starSvg(3) + starSvg(4) + starSvg(5) +
           '<span class="count" id="qvira-stepCount">1/2</span>' +
@@ -470,18 +454,27 @@
         var starsWrap = root.querySelector('#qvira-stars');
         if (starsWrap) {
           starsWrap.insertAdjacentHTML('afterend',
-            '<div style="margin-top:14px"><div class="rate-label">Anything we could do better? (optional)</div>' +
-            '<textarea class="comment-box" id="qvira-commentBox" placeholder="Tell us more..."></textarea></div>');
+            '<div style="margin-top:14px"><div class="rate-label">Please tell us how we could improve?</div>' +
+            '<textarea class="comment-box" id="qvira-commentBox" placeholder="Please tell us..."></textarea></div>');
           starsWrap.style.display = 'none';
         }
         submitBtn.textContent = 'Send feedback';
       } else {
+        var commentBox = root.querySelector('#qvira-commentBox');
+        sendFeedback(rating, commentBox ? commentBox.value.trim() : '');
         messages.innerHTML = '';
         surveyFooter.classList.remove('show');
-        addSys('Chat ended', true);
-        addBot('Thanks for your feedback! 🙌 Tap the button any time to start a new chat.');
+        addBot('Thanks for letting us know! 😊 You can start a new conversation anytime by tapping the button.');
       }
     });
+
+    function sendFeedback(ratingValue, comment) {
+      if (!USE_BACKEND) return;
+      fetch(API_BASE + '/feedback', {
+        method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ session_id: sessionId, rating: ratingValue, comment: comment })
+      }).catch(function () {});
+    }
   }
 
   if (document.readyState === 'loading') {

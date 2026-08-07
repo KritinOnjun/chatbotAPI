@@ -11,7 +11,8 @@ Run it:
     export GOOGLE_API_KEY=...          # https://aistudio.google.com/apikey
     uvicorn api:app --host 0.0.0.0 --port 8000
 
-Then open the widget (main.html). It calls this server.
+The widget itself lives in the WordPress plugin (wordpress-plugin/qvira-chat-widget/),
+which calls this server. Manage its content at /admin.
 
 Endpoints:
     GET  /health                        -> {"status": "ok"}
@@ -44,7 +45,7 @@ from fastapi import Cookie, Depends, FastAPI, File, Header, HTTPException, Reque
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, HumanMessage
@@ -117,6 +118,7 @@ if not (ADMIN_USERNAME and ADMIN_PASSWORD and ADMIN_SESSION_SECRET):
 
 CONFIG_PATH = "./data/config.json"
 PRODUCTS_PATH = "./data/products.json"
+FEEDBACK_PATH = "./data/feedback.json"
 
 # ---------------------------------------------------------------------------
 # Admin image uploads -- icons and greeting-bubble pictures can be uploaded
@@ -145,6 +147,7 @@ DEFAULT_WIDGET_CONFIG = {
     "topics": [],
     "fab_logo_url": "logo.gif",
     "dot_logo_url": "logo.gif",
+    "chip_color": "#EAF7F0",
 }
 
 # ---------------------------------------------------------------------------
@@ -284,6 +287,11 @@ def require_login_rate_limit(request: Request) -> None:
         raise HTTPException(status_code=429, detail="Too many login attempts -- try again later.")
 
 
+def require_feedback_rate_limit(request: Request) -> None:
+    if _rate_limited(f"feedback:{client_ip(request)}", max_requests=10, window_seconds=600):
+        raise HTTPException(status_code=429, detail="Too many feedback submissions -- try again later.")
+
+
 # ---------------------------------------------------------------------------
 # Greeting-line HTML sanitization -- the admin panel lets greeting bubbles use
 # a bit of HTML (e.g. <span class="lead">), but that HTML is rendered as raw
@@ -364,6 +372,28 @@ def save_products(products: list) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Feedback -- the star rating + optional comment shown at the end of a chat.
+# Appended to a flat JSON list; small volume expected, so no DB needed.
+# ---------------------------------------------------------------------------
+_feedback_guard = threading.Lock()
+
+
+def load_feedback() -> list:
+    if not os.path.exists(FEEDBACK_PATH):
+        return []
+    with open(FEEDBACK_PATH, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def append_feedback(entry: dict) -> None:
+    with _feedback_guard:
+        items = load_feedback()
+        items.append(entry)
+        with open(FEEDBACK_PATH, "w", encoding="utf-8") as f:
+            json.dump(items, f, ensure_ascii=False, indent=2)
+
+
+# ---------------------------------------------------------------------------
 # FastAPI app
 # ---------------------------------------------------------------------------
 app = FastAPI(title="Q-VIRA / QARE Chatbot API")
@@ -387,6 +417,12 @@ class ResetRequest(BaseModel):
     session_id: str
 
 
+class FeedbackRequest(BaseModel):
+    session_id: str = ""
+    rating: int = Field(ge=1, le=5)
+    comment: str = ""
+
+
 class LoginRequest(BaseModel):
     username: str
     password: str
@@ -400,6 +436,7 @@ class GreetingLine(BaseModel):
 class TopicChip(BaseModel):
     label: str            # chip text, e.g. "📦 Track your order"
     answer: str = ""      # canned reply shown on click; empty = ask the LLM as before
+    color: str = ""        # this chip's background color; empty = use chip_color
 
 
 class WidgetConfig(BaseModel):
@@ -407,6 +444,7 @@ class WidgetConfig(BaseModel):
     topics: list[TopicChip]
     fab_logo_url: str
     dot_logo_url: str
+    chip_color: str = "#EAF7F0"   # default/fallback background color for chips without their own
 
 
 @app.get("/health")
@@ -510,6 +548,12 @@ def rebuild_products():
     return rebuild_vector_db()
 
 
+@app.get("/admin/feedback", dependencies=[Depends(require_admin)])
+def get_admin_feedback():
+    """Newest first, so the admin panel doesn't need to sort client-side."""
+    return list(reversed(load_feedback()))
+
+
 @app.get("/admin", response_class=HTMLResponse)
 def admin_page():
     with open("./admin.html", encoding="utf-8") as f:
@@ -522,6 +566,19 @@ def reset(req: ResetRequest):
     with get_lock(req.session_id):
         SESSIONS.pop(req.session_id, None)
     return {"status": "reset"}
+
+
+@app.post("/feedback", dependencies=[Depends(require_api_key), Depends(require_feedback_rate_limit)])
+def feedback(req: FeedbackRequest):
+    """Called from the end-of-chat star rating + comment survey."""
+    comment = req.comment.strip()[:1000]
+    append_feedback({
+        "session_id": req.session_id,
+        "rating": req.rating,
+        "comment": comment,
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    })
+    return {"status": "saved"}
 
 
 @app.post("/chat", dependencies=[Depends(require_api_key), Depends(require_chat_rate_limit)])

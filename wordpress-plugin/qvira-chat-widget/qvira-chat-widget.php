@@ -190,9 +190,11 @@ add_action( 'wp_enqueue_scripts', function () {
  * ---------------------------------------------------------------------*/
 
 function qvira_chat_widget_html() {
-	// Neutral placeholder avatar; replaced at runtime by whatever
-	// fab_logo_url / dot_logo_url the backend's /config endpoint returns.
-	$default_avatar = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='12' fill='%2343B680'/><path d='M7 9h10M7 13h6' stroke='white' stroke-width='1.6' stroke-linecap='round'/></svg>";
+	// Shipped with the plugin so the real avatar shows immediately on page
+	// load -- no flash of a placeholder icon while /config is still loading.
+	// Swapped out at runtime only if the backend's /config returns a
+	// different fab_logo_url / dot_logo_url (e.g. changed in the admin panel).
+	$default_avatar = QVIRA_CHAT_URL . 'assets/images/default-avatar.gif';
 	ob_start();
 	?>
 	<div id="qvira-chat-widget">
@@ -201,30 +203,6 @@ function qvira_chat_widget_html() {
 		</button>
 
 		<section class="panel" id="qvira-panel" role="dialog" aria-label="Chat" aria-modal="false">
-
-			<div id="qvira-welcomeView">
-				<div class="panel-head">
-					<div class="head-top">
-						<div class="head-chip"><img class="head-ava dot-logo" src="<?php echo esc_attr( $default_avatar ); ?>" alt=""><span>Mr.Q</span></div>
-						<button class="head-btn" id="qvira-closeWelcome" aria-label="Close chat">
-							<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-						</button>
-					</div>
-					<div class="head-title">Welcome to Q-VIRA Chat!</div>
-					<div class="head-sub">We usually reply within a few minutes</div>
-				</div>
-				<div class="welcome-body">
-					<p>
-						Our team respond directly to your messages and we use AI technology to
-						assist you with helpful information. These chats may be reviewed by both
-						our team and AI technology to improve your support experience. Please only
-						provide the necessary details for your request. For more information, read our
-						privacy notice. Please share your feedback after the chat experience to help
-						us improve our chat services.
-					</p>
-					<button class="start-btn" id="qvira-startChat">Start chat</button>
-				</div>
-			</div>
 
 			<div class="chat-view" id="qvira-chatView">
 				<div class="panel-head">
@@ -239,7 +217,7 @@ function qvira_chat_widget_html() {
 					<div class="head-row">
 						<img class="head-ava-big dot-logo" src="<?php echo esc_attr( $default_avatar ); ?>" alt="">
 						<div class="head-text">
-							<div class="head-title">Hi, I'm Mr.Q</div>
+							<div class="head-title">Hi, I'm Mr. Q</div>
 						</div>
 					</div>
 				</div>

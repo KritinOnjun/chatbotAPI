@@ -16,29 +16,36 @@
   "topics": [
     {
       "label": "Q-VIRA Affiliate",
-      "answer": ""
+      "answer": "",
+      "color": "#a9f8fe"
     },
     {
-      "label": "Q-VIRA Family Member",
-      "answer": "ดูข้อมูลสมาชิกของคุณได้ที่นี่: [click the link here](https://24care.shop/my-account/)"
+      "label": "Q-VIRA Family",
+      "answer": "ดูข้อมูลสมาชิกของคุณได้ที่นี่: [click the link here](https://24care.shop/my-account/)",
+      "color": "#a9f8fe"
     },
     {
       "label": "Q-vira คืออะไร?",
-      "answer": "Q-VIRA (คิว-ไวร่า) 🧬\n𝙌-𝙑𝙄𝙍𝘼 นวัตกรรมเส้นใย HealthTech มีประสิทธิภาพสูงด้วยเทคโนโลยี Zinc-Ions 🧬ที่ถูกออกแบบให้ฝังลึกเข้าไปในเส้นใย มีคุณสมบัติในการกำจัด ไวรัส แบคทีเรีย และเชื้อรา 🦠 ได้สูงสุดถึง 99% ✅ ได้รับการรับรองจากLABระดับโลก\nคุณสมบัติพิเศษ ✨\n✅ กำจัดไวรัส แบคทีเรีย เชื้อรา ได้กว่า 99%\n✅ ยังคงประสิทธิภาพแม้ผ่านการซักกว่า 150 ครั้ง ทดสอบโดย THTI\n✅ ผ่านการรับรองจาก LAB ระดับโลก  โดย Nelson Labs , SGS , MSL ทดสอบภายใต้มาตรฐาน  ISO-18184\n✅ ทำงานทันทีแม้ในที่มืด ไม่ต้องใช้แสงสว่าง หรือ UV"
+      "answer": "Q-VIRA (คิว-ไวร่า) 🧬\n𝙌-𝙑𝙄𝙍𝘼 นวัตกรรมเส้นใย HealthTech มีประสิทธิภาพสูงด้วยเทคโนโลยี Zinc-Ions 🧬ที่ถูกออกแบบให้ฝังลึกเข้าไปในเส้นใย มีคุณสมบัติในการกำจัด ไวรัส แบคทีเรีย และเชื้อรา 🦠 ได้สูงสุดถึง 99% ✅ ได้รับการรับรองจากLABระดับโลก\nคุณสมบัติพิเศษ ✨\n✅ กำจัดไวรัส แบคทีเรีย เชื้อรา ได้กว่า 99%\n✅ ยังคงประสิทธิภาพแม้ผ่านการซักกว่า 150 ครั้ง ทดสอบโดย THTI\n✅ ผ่านการรับรองจาก LAB ระดับโลก  โดย Nelson Labs , SGS , MSL ทดสอบภายใต้มาตรฐาน  ISO-18184\n✅ ทำงานทันทีแม้ในที่มืด ไม่ต้องใช้แสงสว่าง หรือ UV",
+      "color": "#eaf7f0"
     },
     {
       "label": "Promotions",
-      "answer": ""
+      "answer": "",
+      "color": "#eaf7f0"
     },
     {
       "label": "Track your order",
-      "answer": ""
+      "answer": "",
+      "color": "#eaf7f0"
     },
     {
       "label": "Contact us",
-      "answer": "📞 Tel.065 964 7441\n📲 Line Official Account ID: @q-vira\n🌐 www.qvira.com\n📧 Email: Info@qvira.com"
+      "answer": "📞 Tel.065 964 7441\n📲 Line Official Account ID: @q-vira\n🌐 www.qvira.com\n📧 Email: Info@qvira.com",
+      "color": "#eaf7f0"
     }
   ],
   "fab_logo_url": "/uploads/432a4c92ede84c95b52c0c90eb4e3ef4.gif",
-  "dot_logo_url": "/uploads/2da6de1f8f5a46cda4c2720f4924014e.gif"
+  "dot_logo_url": "/uploads/2da6de1f8f5a46cda4c2720f4924014e.gif",
+  "chip_color": "#eaf7f0"
 }
