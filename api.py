@@ -54,7 +54,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmb
 from langchain_chroma import Chroma
 
 from create_db import rebuild_vector_db
-from utils import create_prompt_template, format_context
+from utils import create_prompt_template, format_context, process_image_bytes
 
 # ---------------------------------------------------------------------------
 # Config -- keep these in sync with chatbot.py
@@ -65,21 +65,53 @@ DB_PATH = "./data/chroma_db"
 K = 5
 # Chroma similarity distance (L2-squared; lower = more similar) above which a
 # match is considered irrelevant noise rather than an actual product match.
-# Calibrated empirically: on-topic queries scored ~0.46-0.60 (specific English
-# queries like "dog towel" against a generically-worded "pet" product ran
-# close to 0.60), off-topic/greeting messages scored ~0.72-0.79 -- 0.65 keeps
-# a comfortable margin below that while not cutting off real matches.
-RELEVANCE_DISTANCE_THRESHOLD = 0.65
+# Calibrated empirically: on-topic queries scored ~0.46-0.71 (real customer
+# phrasing runs measurably higher than specific product names -- "I want
+# something for my dog" scored 0.65-0.67, "I want a gift for my dog" scored
+# ~0.708), off-topic/greeting messages scored as low as ~0.7255. 0.72 is
+# about as high as this can go without starting to risk false-positive
+# product cards on genuinely off-topic messages -- terser phrasings like a
+# bare "gift for my dog" (~0.735) still fall outside this margin and won't
+# surface products; fixing that needs richer product descriptions, not a
+# higher threshold.
+RELEVANCE_DISTANCE_THRESHOLD = 0.72
 MAX_HISTORY_MESSAGES = 10      # keep the last N messages (5 exchanges) per session
 
 # Matches a price the customer names explicitly, e.g. "199 บาท" / "199 thb" / "฿199".
 PRICE_MENTION_RE = re.compile(r"(?:฿\s*(\d+(?:\.\d+)?))|(\d+(?:\.\d+)?)\s*(?:บาท|thb)", re.IGNORECASE)
 
-# Which website origins may call this API from the browser.
-# For local testing "*" is fine. In production, lock it down, e.g.
-# ALLOWED_ORIGINS = ["https://24care.shop", "https://www.24care.shop"]
-ALLOWED_ORIGINS = ["*"]
+# Query keywords that signal which brand's products should be ranked first.
+# QARE is the daily-use default (no boost needed); FLIKX (sport/gym/training)
+# and QARE PETS (pet products) share enough wording with QARE's own
+# descriptions (e.g. QARE mentions "athletes who sweat easily") that vector
+# similarity alone sometimes ranks QARE ahead of the brand that should
+# actually win for these queries. This nudges the right brand back to the front.
+BRAND_INTENT_KEYWORDS: dict[str, list[str]] = {
+    "FLIKX": [
+        "sport", "sports", "gym", "workout", "work out", "training", "train",
+        "exercise", "fitness", "run", "running", "jog", "sweat",
+        "กีฬา", "ฟิตเนส", "ออกกำลังกาย", "เข้ายิม", "ยิม", "วิ่ง", "เทรนนิ่ง", "ซับเหงื่อ",
+    ],
+    "QARE PETS": [
+        "pet", "pets", "dog", "dogs", "cat", "cats", "puppy", "kitten",
+        "สัตว์เลี้ยง", "หมา", "สุนัข", "แมว", "ลูกหมา", "ลูกแมว",
+    ],
+}
 
+
+def detect_brand_intent(message: str) -> str | None:
+    """If the message names a sport/gym or pet context, return the brand that
+    should be prioritized (FLIKX or QARE PETS). None if there's no such signal,
+    leaving QARE's default daily-use ranking untouched."""
+    lowered = message.lower()
+    for brand, keywords in BRAND_INTENT_KEYWORDS.items():
+        if any(kw in lowered for kw in keywords):
+            return brand
+    return None
+
+# Which website origins may call this API from the browser.
+#ALLOWED_ORIGINS = ["https://24care.shop", "https://www.24care.shop"]
+ALLOWED_ORIGINS = ["*"]
 # Shared secret the widget must send as an "X-API-Key" header on /chat,
 # /reset, /config. Set in .env.local and put the same value in the WordPress
 # plugin's "API key" settings field. Left unset, these endpoints stay open
@@ -127,7 +159,7 @@ FEEDBACK_PATH = "./data/feedback.json"
 # ---------------------------------------------------------------------------
 UPLOAD_DIR = "./data/uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
-MAX_UPLOAD_BYTES = 8 * 1024 * 1024  # 8 MB
+MAX_UPLOAD_BYTES = 11 * 1024 * 1024  # 11 MB -- sanity/DoS limit on the ORIGINAL upload, not the processed output
 UPLOAD_CONTENT_TYPES = {
     "image/png": ".png",
     "image/jpeg": ".jpg",
@@ -148,6 +180,7 @@ DEFAULT_WIDGET_CONFIG = {
     "fab_logo_url": "logo.gif",
     "dot_logo_url": "logo.gif",
     "chip_color": "#EAF7F0",
+    "chip_text_color": "#1F7A54",
 }
 
 # ---------------------------------------------------------------------------
@@ -318,11 +351,17 @@ def load_widget_config() -> dict:
     if os.path.exists(CONFIG_PATH):
         with open(CONFIG_PATH, encoding="utf-8") as f:
             data = json.load(f)
-        # Back-compat: topics used to be a plain list[str] with no canned answer.
-        data["topics"] = [
-            {"label": t, "answer": ""} if isinstance(t, str) else t
-            for t in data.get("topics", [])
-        ]
+        # Back-compat: topics used to be a plain list[str] with no canned answer,
+        # and later had a single "image" string instead of an "images" list.
+        topics = []
+        for t in data.get("topics", []):
+            if isinstance(t, str):
+                t = {"label": t, "answer": ""}
+            if "images" not in t:
+                old_image = t.pop("image", "")
+                t["images"] = [old_image] if old_image else []
+            topics.append(t)
+        data["topics"] = topics
         return data
     return DEFAULT_WIDGET_CONFIG
 
@@ -333,8 +372,9 @@ def save_widget_config(data: dict) -> None:
 
 
 def extract_upload_urls(cfg: dict) -> set[str]:
-    """Every /uploads/... URL referenced by a widget config (icons + greeting
-    bubble pictures), so we can tell which uploaded files are still in use."""
+    """Every /uploads/... URL referenced by a widget config (icons, greeting
+    bubble pictures, topic chip pictures), so we can tell which uploaded
+    files are still in use."""
     urls = set()
     for key in ("fab_logo_url", "dot_logo_url"):
         value = cfg.get(key)
@@ -343,6 +383,16 @@ def extract_upload_urls(cfg: dict) -> set[str]:
     for line in cfg.get("greeting_lines", []):
         if isinstance(line, dict) and line.get("type") == "image" and line.get("content"):
             urls.add(line["content"])
+    for topic in cfg.get("topics", []):
+        if isinstance(topic, dict):
+            for url in topic.get("images", []):
+                if url:
+                    urls.add(url)
+            for child in topic.get("children", []):
+                if isinstance(child, dict):
+                    for url in child.get("images", []):
+                        if url:
+                            urls.add(url)
     return {u for u in urls if u.startswith("/uploads/")}
 
 
@@ -405,7 +455,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
+class CachedStaticFiles(StaticFiles):
+    """Adds long-lived, immutable caching to /uploads. Safe because a new
+    upload always gets a fresh UUID filename (see admin_upload) -- a given
+    URL's bytes never change, except for a one-off migration script that
+    resizes already-uploaded files in place (run before this ships, so no
+    client ever caches a stale giant version under the immutable header)."""
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
+app.mount("/uploads", CachedStaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 
 class ChatRequest(BaseModel):
@@ -433,10 +495,23 @@ class GreetingLine(BaseModel):
     content: str
 
 
+class ChildTopicChip(BaseModel):
+    """A sub-chip revealed when its parent TopicChip is tapped. Same shape as
+    TopicChip minus `children` -- nesting is capped at one level on purpose."""
+    label: str
+    answer: str = ""
+    images: list[str] = []
+    color: str = ""
+    text_color: str = ""
+
+
 class TopicChip(BaseModel):
-    label: str            # chip text, e.g. "📦 Track your order"
-    answer: str = ""      # canned reply shown on click; empty = ask the LLM as before
-    color: str = ""        # this chip's background color; empty = use chip_color
+    label: str                          # chip text, e.g. "📦 Track your order"
+    answer: str = ""                    # canned reply shown on click; empty = ask the LLM as before
+    images: list[str] = []              # pictures shown alongside the answer, in order; empty = text only
+    color: str = ""                      # this chip's background color; empty = use chip_color
+    text_color: str = ""                 # this chip's text color; empty = use chip_text_color
+    children: list[ChildTopicChip] = []  # sub-chips revealed on tap, shown alongside answer/images if both are set
 
 
 class WidgetConfig(BaseModel):
@@ -444,7 +519,8 @@ class WidgetConfig(BaseModel):
     topics: list[TopicChip]
     fab_logo_url: str
     dot_logo_url: str
-    chip_color: str = "#EAF7F0"   # default/fallback background color for chips without their own
+    chip_color: str = "#EAF7F0"        # default/fallback background color for chips without their own
+    chip_text_color: str = "#1F7A54"   # default/fallback text color for chips without their own
 
 
 @app.get("/health")
@@ -515,7 +591,15 @@ async def admin_upload(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="Only PNG, JPEG, GIF, or WEBP images are allowed")
     contents = await file.read()
     if len(contents) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=400, detail="File too large (max 8MB)")
+        raise HTTPException(
+            status_code=400,
+            detail=f"File too large (max {MAX_UPLOAD_BYTES // (1024 * 1024)}MB)",
+        )
+    if ext != ".gif":  # GIFs: left completely untouched, see process_image_bytes
+        try:
+            contents = process_image_bytes(contents, ext)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Could not process image -- file may be corrupt")
     filename = f"{uuid.uuid4().hex}{ext}"
     with open(os.path.join(UPLOAD_DIR, filename), "wb") as f:
         f.write(contents)
@@ -605,6 +689,15 @@ def chat(req: ChatRequest):
         # context and the product cards only reflect genuine matches.
         docs_with_scores = db.similarity_search_with_score(message, k=K)
         semantic_docs = [d for d, score in docs_with_scores if score <= RELEVANCE_DISTANCE_THRESHOLD]
+
+        # If the message signals a sport/gym or pet context, put that brand's
+        # matches first -- vector similarity alone sometimes ranks QARE's
+        # daily-use products ahead of FLIKX/QARE PETS for these queries (see
+        # detect_brand_intent). Stable sort: only reorders what's already
+        # here, doesn't add or drop anything.
+        intent_brand = detect_brand_intent(message)
+        if intent_brand:
+            semantic_docs.sort(key=lambda d: d.metadata.get("brand") != intent_brand)
 
         # If the customer named an exact price, put the real product(s) at
         # that price first -- semantic search alone can miss them entirely.

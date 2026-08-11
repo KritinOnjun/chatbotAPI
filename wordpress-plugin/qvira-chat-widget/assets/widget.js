@@ -84,6 +84,9 @@
           if (c && c.chip_color) {
             root.style.setProperty('--chip', c.chip_color);
           }
+          if (c && c.chip_text_color) {
+            root.style.setProperty('--chip-text', c.chip_text_color);
+          }
         }).catch(function () {})
       : Promise.resolve();
 
@@ -205,7 +208,7 @@
             setTimeout(function () {
               if (line.type === 'image') addBotImage(line.content);
               else addBot(line.content);
-              if (i === GREETING_LINES.length - 1) addChips();
+              if (i === GREETING_LINES.length - 1) addChips(TOPICS);
             }, i * 450);
           });
         });
@@ -242,22 +245,71 @@
       messages.appendChild(el);
       scrollDown();
     }
-    function addChips() {
-      if (!TOPICS.length) return;
+    // A topic chip's pictures, shown together in one swipeable row (same
+    // nav-arrow pattern as addProductCards) instead of stacked bubbles.
+    function addChipImages(images) {
+      if (!images || !images.length) return;
+      if (images.length === 1) { addBotImage(images[0]); return; }
+
+      var wrap = document.createElement('div');
+      wrap.className = 'chip-images-wrap';
+
+      var track = document.createElement('div');
+      track.className = 'chip-images';
+      images.forEach(function (url) {
+        var img = document.createElement('img');
+        img.className = 'chip-image';
+        img.src = resolveMediaUrl(url);
+        img.alt = '';
+        img.loading = 'lazy';
+        track.appendChild(img);
+      });
+      wrap.appendChild(track);
+
+      var prev = document.createElement('button');
+      prev.className = 'card-nav prev';
+      prev.setAttribute('aria-label', 'Previous picture');
+      prev.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>';
+      prev.addEventListener('click', function () { track.scrollBy({ left: -170, behavior: 'smooth' }); });
+
+      var next = document.createElement('button');
+      next.className = 'card-nav next';
+      next.setAttribute('aria-label', 'More pictures');
+      next.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+      next.addEventListener('click', function () { track.scrollBy({ left: 170, behavior: 'smooth' }); });
+
+      wrap.appendChild(prev);
+      wrap.appendChild(next);
+
+      messages.appendChild(wrap);
+      scrollDown();
+    }
+    // Renders one row of chips. Recursive-shaped so a chip's own children (one
+    // level only -- the backend's ChildTopicChip has no children field of its
+    // own, so topic.children is always [] on a sub-chip) render as a fresh row
+    // the same way. Called with TOPICS for the top-level row, and with
+    // topic.children from inside a chip's own click handler for its sub-chips.
+    function addChips(topics) {
+      if (!topics || !topics.length) return;
       var wrap = document.createElement('div');
       wrap.className = 'chips';
-      TOPICS.forEach(function (topic) {
+      topics.forEach(function (topic) {
         var label = topic.label;
         var answer = topic.answer;
+        var images = topic.images || (topic.image ? [topic.image] : []);
+        var children = topic.children || [];
         var b = document.createElement('button');
         b.className = 'chip';
         b.textContent = label;
         if (topic.color) b.style.background = topic.color;
+        if (topic.text_color) b.style.color = topic.text_color;
         b.addEventListener('click', function () {
           var clean = label.replace(/^[^\w]+/, '').trim();
           addUser(clean);
-          if (answer) { addBot(formatBotReply(answer)); }
-          else { botReply(clean); }
+          if (answer) addBot(formatBotReply(answer));
+          addChipImages(images);
+          if (children.length) addChips(children);
+          if (!answer && !images.length && !children.length) botReply(clean);
         });
         wrap.appendChild(b);
       });

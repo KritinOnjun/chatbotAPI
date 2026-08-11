@@ -162,6 +162,11 @@
       <input type="color" id="chipColor" style="width:60px;height:38px;padding:2px;flex:0 0 auto;">
     </div>
 
+    <label for="chipTextColor">Default quick-reply chip text color (used for new chips; each chip above can override it)</label>
+    <div class="row">
+      <input type="color" id="chipTextColor" style="width:60px;height:38px;padding:2px;flex:0 0 auto;">
+    </div>
+
     <button class="primary-btn" id="saveBtn">Save changes</button>
     <div class="msg" id="saveMsg"></div>
   </div>
@@ -216,6 +221,7 @@
   const addGreetingImage= document.getElementById('addGreetingImage');
   const addTopic        = document.getElementById('addTopic');
   const chipColor       = document.getElementById('chipColor');
+  const chipTextColor   = document.getElementById('chipTextColor');
   const saveBtn         = document.getElementById('saveBtn');
   const saveMsg         = document.getElementById('saveMsg');
 
@@ -232,11 +238,59 @@
   const feedbackRows       = document.getElementById('feedbackRows');
   const refreshFeedbackBtn = document.getElementById('refreshFeedbackBtn');
 
-  // ---- topic chip rows: label + optional canned answer + optional color ----
-  function addTopicRow(label, answer, color){
-    const row = document.createElement('div');
-    row.className = 'topic-row';
+  // ---- one picture row inside a topic's picture list: URL field + upload + preview + remove ----
+  function addTopicImageRow(container, url){
+    const wrap = document.createElement('div');
+    wrap.className = 'topic-image-entry';
+    wrap.style.cssText = 'display:flex; gap:8px; align-items:flex-start; margin-bottom:8px;';
 
+    const inner = document.createElement('div');
+    inner.style.flex = '1';
+    const field = document.createElement('input');
+    field.type = 'text';
+    field.className = 'topic-image';
+    field.placeholder = 'Image/GIF URL, or upload a file below';
+    field.value = url || '';
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.className = 'upload-input';
+    fileInput.accept = 'image/png,image/jpeg,image/gif,image/webp';
+    const uploadMsg = document.createElement('div');
+    uploadMsg.className = 'upload-status';
+    const preview = document.createElement('img');
+    preview.style.cssText = 'max-width:140px;max-height:90px;display:none;margin-top:6px;border-radius:6px;object-fit:cover;';
+    function syncPreview(){
+      const v = field.value.trim();
+      preview.src = v;
+      preview.style.display = v ? 'block' : 'none';
+    }
+    field.addEventListener('input', syncPreview);
+    fileInput.addEventListener('change', function(){
+      handleUpload(fileInput, field, uploadMsg, syncPreview);
+    });
+    syncPreview();
+    inner.appendChild(field);
+    inner.appendChild(fileInput);
+    inner.appendChild(uploadMsg);
+    inner.appendChild(preview);
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'remove-btn';
+    remove.textContent = '✕';
+    remove.addEventListener('click', function(){ wrap.remove(); });
+
+    wrap.appendChild(inner);
+    wrap.appendChild(remove);
+    container.appendChild(wrap);
+  }
+
+  // ---- shared builder for one chip's own fields (label/answer/pictures/colors) ----
+  // Returns {el, serialize}. serialize() reads directly from the input elements this
+  // call created -- not by re-querying the DOM by class name -- so nesting a chip's
+  // fields inside a parent's markup (as sub-chips do) can never leak into the
+  // parent's own serialize() result, no matter how the elements are arranged.
+  function buildChipFields(label, answer, color, images, textColor){
     const fields = document.createElement('div');
     fields.className = 'topic-fields';
 
@@ -254,8 +308,26 @@
     answerInput.placeholder = 'Preset reply shown instantly when this chip is tapped (optional)';
     answerInput.value = answer || '';
 
+    const imageLabel = document.createElement('label');
+    imageLabel.textContent = 'Pictures shown with the answer, in order (optional)';
+
+    const imagesContainer = document.createElement('div');
+    imagesContainer.className = 'topic-images';
+    (images && images.length ? images : []).forEach(function(url){
+      addTopicImageRow(imagesContainer, url);
+    });
+
+    const addImageBtn = document.createElement('button');
+    addImageBtn.type = 'button';
+    addImageBtn.className = 'add-btn';
+    addImageBtn.textContent = '+ Add picture';
+    addImageBtn.style.marginBottom = '10px';
+    addImageBtn.addEventListener('click', function(){
+      addTopicImageRow(imagesContainer, '');
+    });
+
     const colorRow = document.createElement('div');
-    colorRow.style.cssText = 'display:flex; align-items:center; gap:8px;';
+    colorRow.style.cssText = 'display:flex; align-items:center; gap:16px;';
     const colorLabel = document.createElement('label');
     colorLabel.textContent = 'Chip color';
     colorLabel.style.margin = '0';
@@ -267,27 +339,112 @@
     colorRow.appendChild(colorLabel);
     colorRow.appendChild(colorInput);
 
+    const textColorLabel = document.createElement('label');
+    textColorLabel.textContent = 'Text color';
+    textColorLabel.style.margin = '0';
+    const textColorInput = document.createElement('input');
+    textColorInput.type = 'color';
+    textColorInput.className = 'topic-text-color';
+    textColorInput.style.cssText = 'width:44px;height:30px;padding:2px;';
+    textColorInput.value = textColor || '#1F7A54';
+    colorRow.appendChild(textColorLabel);
+    colorRow.appendChild(textColorInput);
+
     fields.appendChild(labelInput);
     fields.appendChild(answerLabel);
     fields.appendChild(answerInput);
+    fields.appendChild(imageLabel);
+    fields.appendChild(imagesContainer);
+    fields.appendChild(addImageBtn);
     fields.appendChild(colorRow);
+
+    return {
+      el: fields,
+      serialize: function(){
+        const images = Array.from(imagesContainer.querySelectorAll('.topic-image'))
+          .map(function(input){ return input.value.trim(); })
+          .filter(Boolean);
+        return {
+          label: labelInput.value.trim(),
+          answer: answerInput.value.trim(),
+          images: images,
+          color: colorInput.value,
+          text_color: textColorInput.value
+        };
+      }
+    };
+  }
+
+  // ---- one sub-chip row inside a topic's "Sub-chips" section ----
+  function addChildChipRow(container, label, answer, color, images, textColor){
+    const row = document.createElement('div');
+    row.className = 'topic-row child-topic-row';
+    row.style.cssText = 'margin-left:20px; border-left:3px solid var(--brand); border-top-left-radius:0; border-bottom-left-radius:0;';
+
+    const chip = buildChipFields(label, answer, color, images, textColor);
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'remove-btn';
+    remove.textContent = '✕';
+    remove.addEventListener('click', function(){ row.remove(); });
+
+    row.appendChild(chip.el);
+    row.appendChild(remove);
+    row._serialize = chip.serialize;
+    container.appendChild(row);
+  }
+
+  // ---- topic chip rows: label + optional canned answer + optional pictures + optional colors + optional sub-chips ----
+  function addTopicRow(label, answer, color, images, textColor, children){
+    const row = document.createElement('div');
+    row.className = 'topic-row';
+
+    const chip = buildChipFields(label, answer, color, images, textColor);
+
+    const childrenLabel = document.createElement('label');
+    childrenLabel.textContent = 'Sub-chips (shown below this chip\'s answer when tapped -- leave empty for a normal chip)';
+
+    const childrenContainer = document.createElement('div');
+    childrenContainer.className = 'topic-children';
+    (children && children.length ? children : []).forEach(function(child){
+      const childImages = child.images || (child.image ? [child.image] : []);
+      addChildChipRow(childrenContainer, child.label, child.answer, child.color, childImages, child.text_color);
+    });
+
+    const addChildBtn = document.createElement('button');
+    addChildBtn.type = 'button';
+    addChildBtn.className = 'add-btn';
+    addChildBtn.textContent = '+ Add sub-chip';
+    addChildBtn.addEventListener('click', function(){
+      addChildChipRow(childrenContainer, '', '', '', [], '');
+    });
+
+    chip.el.appendChild(childrenLabel);
+    chip.el.appendChild(childrenContainer);
+    chip.el.appendChild(addChildBtn);
 
     const remove = document.createElement('button');
     remove.className = 'remove-btn';
     remove.textContent = '✕';
     remove.addEventListener('click', function(){ row.remove(); });
 
-    row.appendChild(fields);
+    row.appendChild(chip.el);
     row.appendChild(remove);
+    row._serialize = function(){
+      const v = chip.serialize();
+      v.children = Array.from(childrenContainer.children)
+        .map(function(childRow){ return childRow._serialize(); })
+        .filter(function(c){ return c.label; });
+      return v;
+    };
     topicRows.appendChild(row);
   }
 
   function topicValues(){
     return Array.from(topicRows.children).map(function(row){
-      const label = row.querySelector('.topic-label').value.trim();
-      const answer = row.querySelector('.topic-answer').value.trim();
-      const color = row.querySelector('.topic-color').value;
-      return label ? { label: label, answer: answer, color: color } : null;
+      const v = row._serialize();
+      return v.label ? v : null;
     }).filter(Boolean);
   }
 
@@ -405,6 +562,7 @@
     fabLogoUrl.value = cfg.fab_logo_url || '';
     dotLogoUrl.value = cfg.dot_logo_url || '';
     chipColor.value = cfg.chip_color || '#EAF7F0';
+    chipTextColor.value = cfg.chip_text_color || '#1F7A54';
     syncLogoPreview(fabLogoUrl, fabLogoPreview);
     syncLogoPreview(dotLogoUrl, dotLogoPreview);
     greetingRows.innerHTML = '';
@@ -412,8 +570,12 @@
     (cfg.greeting_lines || []).forEach(line => addGreetingRow(line.type === 'image' ? 'image' : 'text', line.content));
     (cfg.topics || []).forEach(function(topic){
       // Back-compat: older configs stored topics as plain strings.
-      if(typeof topic === 'string') addTopicRow(topic, '', cfg.chip_color);
-      else addTopicRow(topic.label, topic.answer, topic.color || cfg.chip_color);
+      if(typeof topic === 'string') addTopicRow(topic, '', cfg.chip_color, [], cfg.chip_text_color, []);
+      else {
+        // Back-compat: topics used to have a single "image" string instead of "images".
+        const images = topic.images || (topic.image ? [topic.image] : []);
+        addTopicRow(topic.label, topic.answer, topic.color || cfg.chip_color, images, topic.text_color || cfg.chip_text_color, topic.children || []);
+      }
     });
   }
 
@@ -700,7 +862,7 @@
     addGreetingRow('image', '');
   });
   addTopic.addEventListener('click', function(){
-    addTopicRow('', '', chipColor.value);
+    addTopicRow('', '', chipColor.value, [], chipTextColor.value, []);
   });
 
   saveBtn.addEventListener('click', async function(){
@@ -710,7 +872,8 @@
       dot_logo_url: dotLogoUrl.value.trim(),
       greeting_lines: greetingValues(),
       topics: topicValues(),
-      chip_color: chipColor.value
+      chip_color: chipColor.value,
+      chip_text_color: chipTextColor.value
     };
     try{
       const r = await fetch('/admin/config', {

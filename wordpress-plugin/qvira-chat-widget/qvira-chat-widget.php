@@ -31,10 +31,11 @@ define( 'QVIRA_CHAT_URL', plugin_dir_url( __FILE__ ) );
 
 function qvira_chat_default_settings() {
 	return array(
-		'api_base' => '',
-		'api_key'  => '',
-		'enabled'  => 1,
-		'mode'     => 'footer', // 'footer' = auto-inject everywhere, 'shortcode' = only via [qvira_chat].
+		'api_base'      => '',
+		'api_key'       => '',
+		'enabled'       => 1,
+		'mode'          => 'footer', // 'footer' = auto-inject everywhere, 'shortcode' = only via [qvira_chat].
+		'bottom_offset' => '24', // px from the bottom edge -- raise this if another floating button (back-to-top, WhatsApp, etc.) sits in the same corner.
 	);
 }
 
@@ -64,6 +65,7 @@ add_action( 'admin_init', function () {
 	add_settings_field( 'api_key', 'API key (optional)', 'qvira_chat_field_api_key', 'qvira-chat-widget', 'qvira_chat_main' );
 	add_settings_field( 'enabled', 'Enable widget', 'qvira_chat_field_enabled', 'qvira-chat-widget', 'qvira_chat_main' );
 	add_settings_field( 'mode', 'Placement', 'qvira_chat_field_mode', 'qvira-chat-widget', 'qvira_chat_main' );
+	add_settings_field( 'bottom_offset', 'Distance from bottom edge (px)', 'qvira_chat_field_bottom_offset', 'qvira-chat-widget', 'qvira_chat_main' );
 } );
 
 function qvira_chat_sanitize_settings( $input ) {
@@ -74,6 +76,7 @@ function qvira_chat_sanitize_settings( $input ) {
 	$out['api_key']  = isset( $input['api_key'] ) ? sanitize_text_field( trim( $input['api_key'] ) ) : '';
 	$out['enabled']  = ! empty( $input['enabled'] ) ? 1 : 0;
 	$out['mode']     = ( isset( $input['mode'] ) && 'shortcode' === $input['mode'] ) ? 'shortcode' : 'footer';
+	$out['bottom_offset'] = isset( $input['bottom_offset'] ) ? (string) max( 0, min( 300, intval( $input['bottom_offset'] ) ) ) : '24';
 
 	if ( $out['api_base'] && 0 !== strpos( $out['api_base'], 'https://' ) && ! in_array( wp_parse_url( $out['api_base'], PHP_URL_HOST ), array( 'localhost', '127.0.0.1' ), true ) ) {
 		add_settings_error(
@@ -126,6 +129,16 @@ function qvira_chat_field_mode() {
 	<?php
 }
 
+function qvira_chat_field_bottom_offset() {
+	$s = qvira_chat_get_settings();
+	printf(
+		'<input type="number" min="0" max="300" name="%1$s[bottom_offset]" value="%2$s" class="small-text">
+		 <p class="description">How far the launcher button/panel sits from the bottom edge. Raise this if another floating button (back-to-top, WhatsApp, LINE, etc.) sits in the same corner and overlaps it. Default: 24.</p>',
+		esc_attr( QVIRA_CHAT_OPTION ),
+		esc_attr( $s['bottom_offset'] )
+	);
+}
+
 function qvira_chat_render_settings_page() {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		return;
@@ -165,19 +178,36 @@ add_action( 'wp_enqueue_scripts', function () {
 
 	$s = qvira_chat_get_settings();
 
+	// Cache-bust on the file's own last-modified time rather than the static
+	// QVIRA_CHAT_VERSION constant, so a browser that already cached an older
+	// widget.css/widget.js automatically fetches the new one after an update
+	// instead of silently keeping stale styles/behavior until its cache expires.
+	$css_path = QVIRA_CHAT_DIR . 'assets/widget.css';
+	$js_path  = QVIRA_CHAT_DIR . 'assets/widget.js';
+	$css_ver  = file_exists( $css_path ) ? filemtime( $css_path ) : QVIRA_CHAT_VERSION;
+	$js_ver   = file_exists( $js_path ) ? filemtime( $js_path ) : QVIRA_CHAT_VERSION;
+
 	wp_enqueue_style(
 		'qvira-chat-widget-font',
 		'https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap',
 		array(),
 		null
 	);
-	wp_enqueue_style( 'qvira-chat-widget', QVIRA_CHAT_URL . 'assets/widget.css', array( 'qvira-chat-widget-font' ), QVIRA_CHAT_VERSION );
+	wp_enqueue_style( 'qvira-chat-widget', QVIRA_CHAT_URL . 'assets/widget.css', array( 'qvira-chat-widget-font' ), $css_ver );
+
+	// Only pin --qvira-bottom-offset when the admin has actually customized it
+	// away from the default -- otherwise widget.css's own per-breakpoint
+	// defaults (24px desktop, 8-16px mobile) keep applying as before.
+	$offset_css = ( '24' !== $s['bottom_offset'] )
+		? '--qvira-bottom-offset:' . intval( $s['bottom_offset'] ) . 'px;'
+		: '';
 	wp_add_inline_style(
 		'qvira-chat-widget',
-		'#qvira-chat-widget{--qvira-panel-bg:url(' . esc_url( QVIRA_CHAT_URL . 'assets/images/panel-bg.png' ) . ") no-repeat right bottom / cover, linear-gradient(120deg, var(--brand) 0%, var(--brand-2) 55%, var(--brand-deep) 100%);}"
+		'#qvira-chat-widget{--qvira-panel-bg:url(' . esc_url( QVIRA_CHAT_URL . 'assets/images/panel-bg.png' ) . ") no-repeat right bottom / cover, linear-gradient(120deg, var(--brand) 0%, var(--brand-2) 55%, var(--brand-deep) 100%);"
+		. $offset_css . '}'
 	);
 
-	wp_enqueue_script( 'qvira-chat-widget', QVIRA_CHAT_URL . 'assets/widget.js', array(), QVIRA_CHAT_VERSION, true );
+	wp_enqueue_script( 'qvira-chat-widget', QVIRA_CHAT_URL . 'assets/widget.js', array(), $js_ver, true );
 	wp_localize_script( 'qvira-chat-widget', 'QVIRA_CHAT_CONFIG', array(
 		'apiBase' => $s['api_base'],
 		'apiKey'  => $s['api_key'],

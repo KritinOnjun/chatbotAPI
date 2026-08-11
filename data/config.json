@@ -17,35 +17,103 @@
     {
       "label": "Q-VIRA Affiliate",
       "answer": "",
-      "color": "#a9f8fe"
+      "images": [],
+      "color": "#3ca371",
+      "text_color": "#ffffff",
+      "children": []
     },
     {
       "label": "Q-VIRA Family",
       "answer": "ดูข้อมูลสมาชิกของคุณได้ที่นี่: [click the link here](https://24care.shop/my-account/)",
-      "color": "#a9f8fe"
+      "images": [
+        "/uploads/4097dd5bca4a408288d962e40838a225.png",
+        "/uploads/f6aa284eceee495d82f0a07f1dd6a2db.png",
+        "/uploads/e94268c944c34998bd521bbc9cd545d3.png"
+      ],
+      "color": "#3ca371",
+      "text_color": "#ffffff",
+      "children": []
     },
     {
       "label": "Q-vira คืออะไร?",
       "answer": "Q-VIRA (คิว-ไวร่า) 🧬\n𝙌-𝙑𝙄𝙍𝘼 นวัตกรรมเส้นใย HealthTech มีประสิทธิภาพสูงด้วยเทคโนโลยี Zinc-Ions 🧬ที่ถูกออกแบบให้ฝังลึกเข้าไปในเส้นใย มีคุณสมบัติในการกำจัด ไวรัส แบคทีเรีย และเชื้อรา 🦠 ได้สูงสุดถึง 99% ✅ ได้รับการรับรองจากLABระดับโลก\nคุณสมบัติพิเศษ ✨\n✅ กำจัดไวรัส แบคทีเรีย เชื้อรา ได้กว่า 99%\n✅ ยังคงประสิทธิภาพแม้ผ่านการซักกว่า 150 ครั้ง ทดสอบโดย THTI\n✅ ผ่านการรับรองจาก LAB ระดับโลก  โดย Nelson Labs , SGS , MSL ทดสอบภายใต้มาตรฐาน  ISO-18184\n✅ ทำงานทันทีแม้ในที่มืด ไม่ต้องใช้แสงสว่าง หรือ UV",
-      "color": "#eaf7f0"
+      "images": [],
+      "color": "#eaf7f0",
+      "text_color": "#1f7a54",
+      "children": []
     },
     {
       "label": "Promotions",
       "answer": "",
-      "color": "#eaf7f0"
+      "images": [],
+      "color": "#eaf7f0",
+      "text_color": "#1f7a54",
+      "children": [
+        {
+          "label": "FLIKX",
+          "answer": "",
+          "images": [
+            "/uploads/e5f13314893145aba8a031bad64b0748.jpg",
+            "/uploads/262a0b5ac747410ea2c45cf578d69603.jpg",
+            "/uploads/f536b7afab3844b3907ab302f4f8ce20.jpg",
+            "/uploads/f81ad9196cc047fd850634918297e89d.jpg",
+            "/uploads/ea737f8057c248d697dedb5f6e02afe5.jpg",
+            "/uploads/e693e134a1f54b97b7f78a997489fc30.jpg",
+            "/uploads/e2e0b46d674e46559cfa25788000ecce.jpg"
+          ],
+          "color": "#000000",
+          "text_color": "#ffffff"
+        },
+        {
+          "label": "QARE",
+          "answer": "",
+          "images": [
+            "/uploads/3080e6d6a0d94bada25501bcec9e1202.jpg",
+            "/uploads/c46abd24f7fa4d58a557746628aeaa00.png"
+          ],
+          "color": "#eaf7f0",
+          "text_color": "#1f7a54"
+        },
+        {
+          "label": "QARE-PETS",
+          "answer": "",
+          "images": [
+            "/uploads/fd533e3f6b1d4febab9ccaed81c6d03b.png",
+            "/uploads/00d37c973cb54bfab36e1b1341550b7b.png",
+            "/uploads/4f9b9d5040d447cc9999176e44df68f5.png",
+            "/uploads/7537b9e52adc4207867d876eabd5f6e8.png"
+          ],
+          "color": "#eaf7f0",
+          "text_color": "#1f7a54"
+        },
+        {
+          "label": "QARE-X",
+          "answer": "",
+          "images": [],
+          "color": "#eaf7f0",
+          "text_color": "#1f7a54"
+        }
+      ]
     },
     {
       "label": "Track your order",
       "answer": "",
-      "color": "#eaf7f0"
+      "images": [],
+      "color": "#eaf7f0",
+      "text_color": "#1f7a54",
+      "children": []
     },
     {
       "label": "Contact us",
       "answer": "📞 Tel.065 964 7441\n📲 Line Official Account ID: @q-vira\n🌐 www.qvira.com\n📧 Email: Info@qvira.com",
-      "color": "#eaf7f0"
+      "images": [],
+      "color": "#eaf7f0",
+      "text_color": "#1f7a54",
+      "children": []
     }
   ],
-  "fab_logo_url": "/uploads/432a4c92ede84c95b52c0c90eb4e3ef4.gif",
+  "fab_logo_url": "/uploads/3f15438535924c518bf8f25b58aa4be7.gif",
   "dot_logo_url": "/uploads/2da6de1f8f5a46cda4c2720f4924014e.gif",
-  "chip_color": "#eaf7f0"
+  "chip_color": "#eaf7f0",
+  "chip_text_color": "#1f7a54"
 }

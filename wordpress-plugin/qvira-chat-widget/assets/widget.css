@@ -16,6 +16,7 @@
   --line:#DFDFDF;
   --bubble-line:#E4E4E4;
   --chip:#EAF7F0;
+  --chip-text:#1F7A54;
   --panel-shadow:0 24px 50px -14px rgba(31,122,84,.34);
   --font: "Noto Sans", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
   font-family:var(--font);
@@ -26,22 +27,27 @@
 
 /* ---- §2 · floating button (FAB) */
 #qvira-chat-widget .fab{
-  position:fixed;right:24px;bottom:24px;z-index:2147483000;
-  width:60px;height:60px;border-radius:50%;
-  background:var(--brand);border:0;
+  position:fixed;right:24px;bottom:var(--qvira-bottom-offset, 24px);z-index:2147483646;
+  width:60px !important;height:60px !important;min-width:60px !important;min-height:60px !important;
+  max-width:60px !important;max-height:60px !important;border-radius:50%;
+  background:var(--brand);border:0;padding:0 !important;box-sizing:border-box !important;
   display:flex;align-items:center;justify-content:center;
   cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.28);
   transition:transform .18s ease, box-shadow .18s ease;
 }
 #qvira-chat-widget .fab:hover{transform:translateY(-2px) scale(1.04);box-shadow:0 10px 24px rgba(0,0,0,.32);}
 #qvira-chat-widget .fab:active{transform:scale(.96);}
-#qvira-chat-widget .fab svg{width:26px;height:26px;fill:#fff;}
-#qvira-chat-widget .fab .fab-logo{width:48px;height:48px;border-radius:50%;object-fit:cover;}
+#qvira-chat-widget .fab svg{width:26px;height:26px;fill:#fff;flex-shrink:0;}
+#qvira-chat-widget .fab .fab-logo{
+  width:48px !important;height:48px !important;min-width:48px !important;min-height:48px !important;
+  max-width:48px !important;max-height:48px !important;flex-shrink:0 !important;
+  border-radius:50%;object-fit:cover !important;
+}
 #qvira-chat-widget .fab:focus-visible{outline:3px solid var(--brand-deep);outline-offset:3px;}
 
 /* ---- §3 · panel shell + header */
 #qvira-chat-widget .panel{
-  position:fixed;right:24px;bottom:24px;z-index:2147483001;
+  position:fixed;right:24px;bottom:var(--qvira-bottom-offset, 24px);z-index:2147483647;
   width:400px;max-width:calc(100vw - 32px);
   background:#fff;border-radius:24px;overflow:hidden;
   box-shadow:var(--panel-shadow);
@@ -58,14 +64,14 @@
 }
 #qvira-chat-widget .head-top{ position:relative; z-index:1; display:flex; align-items:center; justify-content:space-between; }
 #qvira-chat-widget .head-chip{ display:flex; align-items:center; gap:7px; background:rgba(255,255,255,.22); border-radius:999px; padding:4px 12px 4px 4px; }
-#qvira-chat-widget .head-chip .head-ava{ width:24px; height:24px; border-radius:50%; object-fit:cover; background:#fff; display:block; }
+#qvira-chat-widget .head-chip .head-ava{ width:24px !important; height:24px !important; min-width:24px !important; min-height:24px !important; max-width:24px !important; max-height:24px !important; flex-shrink:0 !important; border-radius:50%; object-fit:cover !important; background:#fff; display:block; }
 #qvira-chat-widget .head-chip span{ color:#fff; font-weight:700; font-size:11.5px; }
 #qvira-chat-widget .head-actions{ display:flex; align-items:center; gap:2px; }
 #qvira-chat-widget .chat-head-actions{ position:absolute; top:8px; right:8px; z-index:1; }
 #qvira-chat-widget .head-title{ position:relative; z-index:1; color:#fff; font-weight:800; font-size:20px; margin-top:14px; letter-spacing:-.01em; }
 #qvira-chat-widget .head-sub{ position:relative; z-index:1; color:rgba(255,255,255,.9); font-size:12px; margin-top:4px; }
 #qvira-chat-widget .head-row{ position:relative; z-index:1; display:flex; align-items:center; gap:12px; }
-#qvira-chat-widget .head-ava-big{ width:100px; height:100px; border-radius:50%; object-fit:cover; background:#fff; flex-shrink:0; margin-left:10px; }
+#qvira-chat-widget .head-ava-big{ width:100px !important; height:100px !important; min-width:100px !important; min-height:100px !important; max-width:100px !important; max-height:100px !important; border-radius:50%; object-fit:cover !important; background:#fff; flex-shrink:0 !important; margin-left:10px; }
 #qvira-chat-widget .head-row .head-text{ margin-top:10px; }
 #qvira-chat-widget .head-row .head-title{ margin-top:0; }
 #qvira-chat-widget .head-row .head-sub{ margin-top:2px; }
@@ -98,7 +104,7 @@
 #qvira-chat-widget .msg strong{font-weight:700;}
 #qvira-chat-widget .msg .lead{font-weight:700;}
 #qvira-chat-widget .msg.bot.img-msg{padding:0;border:0;background:transparent;max-width:70%;}
-#qvira-chat-widget .msg.bot.img-msg img{width:100%;display:block;border-radius:14px;}
+#qvira-chat-widget .msg.bot.img-msg img{width:100% !important;height:auto !important;display:block;border-radius:14px;}
 
 /* product result cards */
 #qvira-chat-widget .product-cards-wrap{position:relative;margin:2px 0;}
@@ -113,7 +119,7 @@
   text-decoration:none;color:var(--ink);background:#fff;transition:box-shadow .15s ease;
 }
 #qvira-chat-widget .product-card:hover{box-shadow:0 4px 14px rgba(0,0,0,.14);}
-#qvira-chat-widget .product-card .thumb{width:100%;height:200px;object-fit:cover;display:block;background:#F3F1EC;}
+#qvira-chat-widget .product-card .thumb{width:100% !important;height:200px !important;object-fit:cover !important;display:block;background:#F3F1EC;}
 #qvira-chat-widget .product-card .info{padding:8px 10px 10px;}
 #qvira-chat-widget .product-card .name{
   font-size:12.5px;font-weight:700;line-height:1.3;
@@ -131,12 +137,25 @@
 #qvira-chat-widget .card-nav:hover{background:rgba(17,20,24,.9);}
 #qvira-chat-widget .card-nav:focus-visible{outline:2px solid var(--brand);outline-offset:1px;}
 
+/* quick-reply chip pictures: one row, swipeable, same nav style as product cards */
+#qvira-chat-widget .chip-images-wrap{position:relative;margin:2px 0;max-width:100%;}
+#qvira-chat-widget .chip-images{
+  display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;
+  padding:2px 4px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+}
+#qvira-chat-widget .chip-images::-webkit-scrollbar{display:none;}
+#qvira-chat-widget .chip-image{
+  scroll-snap-align:start;flex:0 0 160px;width:160px !important;height:160px !important;
+  border-radius:12px;object-fit:cover !important;display:block;background:#F3F1EC;
+}
+#qvira-chat-widget .chip-images-wrap .card-nav{top:67px;}
+
 /* ---- §6 · quick-reply chips */
 #qvira-chat-widget .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 4px;}
 #qvira-chat-widget .chip{
   background:var(--chip);border:1px solid var(--brand-tint-2);border-radius:14px;
   padding:12px 14px;font-size:12.5px;font-weight:700;font-family:var(--font);
-  color:var(--brand-deep);cursor:pointer;text-align:center;transition:background .15s ease;
+  color:var(--chip-text);cursor:pointer;text-align:center;transition:background .15s ease;
 }
 #qvira-chat-widget .chip:hover{filter:brightness(.96);}
 #qvira-chat-widget .chip:focus-visible{outline:2px solid var(--brand);outline-offset:2px;}
@@ -220,8 +239,8 @@
 
 /* ---- §12 · responsive + motion */
 @media (max-width:640px){
-  #qvira-chat-widget .panel{right:8px;bottom:8px;width:calc(100vw - 16px);}
-  #qvira-chat-widget .fab{right:16px;bottom:16px;}
+  #qvira-chat-widget .panel{right:8px;bottom:var(--qvira-bottom-offset, 8px);width:calc(100vw - 16px);}
+  #qvira-chat-widget .fab{right:16px;bottom:var(--qvira-bottom-offset, 16px);}
   #qvira-chat-widget .chat-view{height:min(600px, calc(100vh - 32px));}
 }
 @media (prefers-reduced-motion:reduce){

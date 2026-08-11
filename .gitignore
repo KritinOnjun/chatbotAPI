@@ -6,3 +6,5 @@ data/chroma_db/
 data/uploads/
 data/feedback.json
 .wp-test/
+data/*.bak-*
+wordpress-plugin/qvira-chat-widget.zip

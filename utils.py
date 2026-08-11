@@ -1,11 +1,44 @@
 import os
 import json
+from io import BytesIO
 
 from pandas import DataFrame
 from typing import Dict, Any
+from PIL import Image, ImageOps
 from langchain_core.documents import Document
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+
+# Long-edge cap for resized uploads. The widest real on-screen use is the
+# greeting/chip-answer image bubble (~258 CSS px, from .msg.bot.img-msg's
+# max-width:70% of a 368px-wide panel) -- 1200px gives ~4.6x headroom for
+# retina displays while still being a big cut from the 2500-8000px originals
+# people were uploading straight from a phone/camera.
+MAX_IMAGE_DIMENSION = 1200
+JPEG_QUALITY = 85
+WEBP_QUALITY = 85
+
+
+def process_image_bytes(contents: bytes, ext: str) -> bytes:
+    """Resize (only if larger than MAX_IMAGE_DIMENSION) and recompress an
+    uploaded PNG/JPEG/WEBP. Shared by api.py's admin_upload endpoint and
+    migrate_uploads.py's one-off cleanup of already-uploaded files. GIFs are
+    never passed here -- resizing would need to touch every animation frame,
+    and this codebase deliberately leaves GIF uploads untouched."""
+    img = Image.open(BytesIO(contents))
+    img = ImageOps.exif_transpose(img)  # respect phone-camera orientation before resizing
+    img.thumbnail((MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION), Image.LANCZOS)
+
+    out = BytesIO()
+    if ext == ".png":
+        img.save(out, format="PNG", optimize=True)
+    elif ext == ".jpg":
+        if img.mode in ("RGBA", "P"):
+            img = img.convert("RGB")  # JPEG has no alpha channel
+        img.save(out, format="JPEG", quality=JPEG_QUALITY, optimize=True)
+    elif ext == ".webp":
+        img.save(out, format="WEBP", quality=WEBP_QUALITY)
+    return out.getvalue()
 
 
 def rows_to_json(df: DataFrame, path: str = "data", file_prefix: str = "products") -> None:
