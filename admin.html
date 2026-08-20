@@ -79,6 +79,11 @@
   .field-checkbox input{width:auto;}
   .rebuild-btn{background:var(--ink); color:#fff; padding:11px 18px; width:100%; margin-top:10px;}
   .rebuild-btn:hover{background:#000;}
+  .section-title{
+    font-size:15px; font-weight:700; color:var(--ink); margin:28px 0 4px;
+    padding-top:20px; border-top:1px solid var(--line);
+  }
+  .section-sub{ font-size:12.5px; color:var(--ink-soft); margin:0 0 12px; line-height:1.4; }
   .topic-row{
     display:flex; gap:8px; align-items:flex-start; margin-bottom:10px;
     border:1px solid var(--line); border-radius:8px; padding:10px;
@@ -167,6 +172,11 @@
       <input type="color" id="chipTextColor" style="width:60px;height:38px;padding:2px;flex:0 0 auto;">
     </div>
 
+    <div class="section-title">Quick-reply shortcuts</div>
+    <p class="section-sub">Buttons shown just above the message box, always visible -- a separate entry point from the topic chips above. Each button has its own brands, and each brand its own Facebook videos, so "review" and "products" can play different clips for the same brand.</p>
+    <div id="quickShortcutRows"></div>
+    <button class="add-btn" id="addQuickShortcut">+ Add shortcut</button>
+
     <button class="primary-btn" id="saveBtn">Save changes</button>
     <div class="msg" id="saveMsg"></div>
   </div>
@@ -188,6 +198,21 @@
 
     <button class="rebuild-btn" id="rebuildBtn">Rebuild vector DB (apply to chatbot)</button>
     <div class="msg" id="rebuildMsg"></div>
+  </div>
+
+  <div class="card wide" id="membershipView">
+    <div class="topbar">
+      <div>
+        <h1>Membership cards</h1>
+        <p class="sub">Full-page popups shown when a matching picture is tapped in chat (e.g. one of the Q-VIRA Family tier-card pictures). Each card is matched by its picture -- use the exact same image already used on a topic chip above to make that picture clickable.</p>
+      </div>
+    </div>
+
+    <div id="membershipCardRows"></div>
+    <button class="add-btn" id="addMembershipCard">+ Add membership card</button>
+
+    <button class="primary-btn" id="saveMembershipBtn">Save changes</button>
+    <div class="msg" id="saveMembershipMsg"></div>
   </div>
 
   <div class="card wide" id="feedbackView">
@@ -222,6 +247,8 @@
   const addTopic        = document.getElementById('addTopic');
   const chipColor       = document.getElementById('chipColor');
   const chipTextColor   = document.getElementById('chipTextColor');
+  const quickShortcutRows = document.getElementById('quickShortcutRows');
+  const addQuickShortcut  = document.getElementById('addQuickShortcut');
   const saveBtn         = document.getElementById('saveBtn');
   const saveMsg         = document.getElementById('saveMsg');
 
@@ -233,6 +260,12 @@
   const saveProductsMsg = document.getElementById('saveProductsMsg');
   const rebuildBtn      = document.getElementById('rebuildBtn');
   const rebuildMsg      = document.getElementById('rebuildMsg');
+
+  const membershipView     = document.getElementById('membershipView');
+  const membershipCardRows = document.getElementById('membershipCardRows');
+  const addMembershipCard  = document.getElementById('addMembershipCard');
+  const saveMembershipBtn  = document.getElementById('saveMembershipBtn');
+  const saveMembershipMsg  = document.getElementById('saveMembershipMsg');
 
   const feedbackView       = document.getElementById('feedbackView');
   const feedbackRows       = document.getElementById('feedbackRows');
@@ -448,6 +481,343 @@
     }).filter(Boolean);
   }
 
+  // ---- one Facebook video link row inside a brand's video list ----
+  function addReviewVideoRow(container, url){
+    const row = document.createElement('div');
+    row.className = 'row';
+
+    const field = document.createElement('input');
+    field.type = 'text';
+    field.className = 'review-video-url';
+    field.placeholder = 'https://www.facebook.com/reel/... or .../videos/...';
+    field.value = url || '';
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'remove-btn';
+    remove.textContent = '✕';
+    remove.addEventListener('click', function(){ row.remove(); });
+
+    row.appendChild(field);
+    row.appendChild(remove);
+    container.appendChild(row);
+  }
+
+  // ---- one review-brand's own fields (label/pictures-free/video links/colors) ----
+  function buildBrandFields(label, color, textColor, videos){
+    const fields = document.createElement('div');
+    fields.className = 'topic-fields';
+
+    const labelInput = document.createElement('input');
+    labelInput.type = 'text';
+    labelInput.className = 'brand-label';
+    labelInput.placeholder = 'Brand name, e.g. FLIKX';
+    labelInput.value = label || '';
+
+    const videoLabel = document.createElement('label');
+    videoLabel.textContent = 'Facebook video links (plain URL, one per row)';
+
+    const videosContainer = document.createElement('div');
+    videosContainer.className = 'brand-videos';
+    (videos && videos.length ? videos : []).forEach(function(url){
+      addReviewVideoRow(videosContainer, url);
+    });
+
+    const addVideoBtn = document.createElement('button');
+    addVideoBtn.type = 'button';
+    addVideoBtn.className = 'add-btn';
+    addVideoBtn.textContent = '+ Add video link';
+    addVideoBtn.style.marginBottom = '10px';
+    addVideoBtn.addEventListener('click', function(){
+      addReviewVideoRow(videosContainer, '');
+    });
+
+    const colorRow = document.createElement('div');
+    colorRow.style.cssText = 'display:flex; align-items:center; gap:16px;';
+    const colorLabel = document.createElement('label');
+    colorLabel.textContent = 'Chip color';
+    colorLabel.style.margin = '0';
+    const colorInput = document.createElement('input');
+    colorInput.type = 'color';
+    colorInput.className = 'brand-color';
+    colorInput.style.cssText = 'width:44px;height:30px;padding:2px;';
+    colorInput.value = color || '#EAF7F0';
+    colorRow.appendChild(colorLabel);
+    colorRow.appendChild(colorInput);
+
+    const textColorLabel = document.createElement('label');
+    textColorLabel.textContent = 'Text color';
+    textColorLabel.style.margin = '0';
+    const textColorInput = document.createElement('input');
+    textColorInput.type = 'color';
+    textColorInput.className = 'brand-text-color';
+    textColorInput.style.cssText = 'width:44px;height:30px;padding:2px;';
+    textColorInput.value = textColor || '#1F7A54';
+    colorRow.appendChild(textColorLabel);
+    colorRow.appendChild(textColorInput);
+
+    fields.appendChild(labelInput);
+    fields.appendChild(videoLabel);
+    fields.appendChild(videosContainer);
+    fields.appendChild(addVideoBtn);
+    fields.appendChild(colorRow);
+
+    return {
+      el: fields,
+      serialize: function(){
+        const videos = Array.from(videosContainer.querySelectorAll('.review-video-url'))
+          .map(function(input){ return input.value.trim(); })
+          .filter(Boolean);
+        return {
+          label: labelInput.value.trim(),
+          color: colorInput.value,
+          text_color: textColorInput.value,
+          videos: videos
+        };
+      }
+    };
+  }
+
+  // ---- one brand row inside a shortcut's "Brands" section (nested, same visual pattern as a topic's sub-chips) ----
+  function addReviewBrandRow(container, label, color, textColor, videos){
+    const row = document.createElement('div');
+    row.className = 'topic-row child-topic-row';
+    row.style.cssText = 'margin-left:20px; border-left:3px solid var(--brand); border-top-left-radius:0; border-bottom-left-radius:0;';
+
+    const brand = buildBrandFields(label, color, textColor, videos);
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'remove-btn';
+    remove.textContent = '✕';
+    remove.addEventListener('click', function(){ row.remove(); });
+
+    row.appendChild(brand.el);
+    row.appendChild(remove);
+    row._serialize = brand.serialize;
+    container.appendChild(row);
+  }
+
+  // ---- shortcut button rows: label + its own nested brands (mirrors addTopicRow/addChildChipRow) ----
+  function addQuickShortcutRow(label, brands){
+    const row = document.createElement('div');
+    row.className = 'topic-row';
+
+    const fields = document.createElement('div');
+    fields.className = 'topic-fields';
+
+    const labelInput = document.createElement('input');
+    labelInput.type = 'text';
+    labelInput.className = 'quick-shortcut-label';
+    labelInput.placeholder = 'Button text, e.g. review';
+    labelInput.value = label || '';
+
+    const brandsLabel = document.createElement('label');
+    brandsLabel.textContent = 'Brands shown after tapping this button -- each plays its own Facebook videos';
+
+    const brandsContainer = document.createElement('div');
+    brandsContainer.className = 'shortcut-brands';
+    (brands && brands.length ? brands : []).forEach(function(brand){
+      addReviewBrandRow(brandsContainer, brand.label, brand.color || chipColor.value, brand.text_color || chipTextColor.value, brand.videos || []);
+    });
+
+    const addBrandBtn = document.createElement('button');
+    addBrandBtn.type = 'button';
+    addBrandBtn.className = 'add-btn';
+    addBrandBtn.textContent = '+ Add brand';
+    addBrandBtn.addEventListener('click', function(){
+      addReviewBrandRow(brandsContainer, '', chipColor.value, chipTextColor.value, []);
+    });
+
+    fields.appendChild(labelInput);
+    fields.appendChild(brandsLabel);
+    fields.appendChild(brandsContainer);
+    fields.appendChild(addBrandBtn);
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'remove-btn';
+    remove.textContent = '✕';
+    remove.addEventListener('click', function(){ row.remove(); });
+
+    row.appendChild(fields);
+    row.appendChild(remove);
+    row._serialize = function(){
+      return {
+        label: labelInput.value.trim(),
+        brands: Array.from(brandsContainer.children)
+          .map(function(brandRow){ return brandRow._serialize(); })
+          .filter(function(b){ return b.label; })
+      };
+    };
+    quickShortcutRows.appendChild(row);
+  }
+
+  function quickShortcutValues(){
+    return Array.from(quickShortcutRows.children).map(function(row){
+      const v = row._serialize();
+      return v.label ? v : null;
+    }).filter(Boolean);
+  }
+
+  // ---- one benefit-bullet row inside a membership card's benefits list ----
+  function addMembershipBenefitRow(container, text){
+    const row = document.createElement('div');
+    row.className = 'row';
+
+    const field = document.createElement('input');
+    field.type = 'text';
+    field.className = 'membership-benefit';
+    field.placeholder = 'Benefit text, e.g. Welcome 50 Point';
+    field.value = text || '';
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'remove-btn';
+    remove.textContent = '✕';
+    remove.addEventListener('click', function(){ row.remove(); });
+
+    row.appendChild(field);
+    row.appendChild(remove);
+    container.appendChild(row);
+  }
+
+  // ---- one membership card's own fields (picture/heading/benefits/note/CTA) ----
+  function buildMembershipCardFields(card){
+    card = card || {};
+    const fields = document.createElement('div');
+    fields.className = 'topic-fields';
+
+    const imageLabel = document.createElement('label');
+    imageLabel.textContent = 'Picture (must match one of the pictures on a topic chip above to become clickable)';
+
+    const imageInner = document.createElement('div');
+    imageInner.style.flex = '1';
+    const imageInput = document.createElement('input');
+    imageInput.type = 'text';
+    imageInput.className = 'membership-image';
+    imageInput.placeholder = 'Image URL, or upload a file below';
+    imageInput.value = card.image || '';
+    const imageFile = document.createElement('input');
+    imageFile.type = 'file';
+    imageFile.className = 'upload-input';
+    imageFile.accept = 'image/png,image/jpeg,image/gif,image/webp';
+    const imageUploadMsg = document.createElement('div');
+    imageUploadMsg.className = 'upload-status';
+    const imagePreview = document.createElement('img');
+    imagePreview.style.cssText = 'max-width:140px;max-height:140px;display:none;margin-top:6px;border-radius:8px;object-fit:cover;';
+    function syncImagePreview(){
+      const v = imageInput.value.trim();
+      imagePreview.src = v;
+      imagePreview.style.display = v ? 'block' : 'none';
+    }
+    imageInput.addEventListener('input', syncImagePreview);
+    imageFile.addEventListener('change', function(){
+      handleUpload(imageFile, imageInput, imageUploadMsg, syncImagePreview);
+    });
+    syncImagePreview();
+    imageInner.appendChild(imageInput);
+    imageInner.appendChild(imageFile);
+    imageInner.appendChild(imageUploadMsg);
+    imageInner.appendChild(imagePreview);
+
+    const headingLabel = document.createElement('label');
+    headingLabel.textContent = 'Heading / intro text';
+    const headingInput = document.createElement('textarea');
+    headingInput.className = 'membership-heading';
+    headingInput.value = card.heading || '';
+
+    const benefitsLabel = document.createElement('label');
+    benefitsLabel.textContent = 'Benefits (one per row)';
+    const benefitsContainer = document.createElement('div');
+    benefitsContainer.className = 'membership-benefits';
+    (card.benefits && card.benefits.length ? card.benefits : []).forEach(function(b){
+      addMembershipBenefitRow(benefitsContainer, b);
+    });
+    const addBenefitBtn = document.createElement('button');
+    addBenefitBtn.type = 'button';
+    addBenefitBtn.className = 'add-btn';
+    addBenefitBtn.textContent = '+ Add benefit';
+    addBenefitBtn.style.marginBottom = '10px';
+    addBenefitBtn.addEventListener('click', function(){
+      addMembershipBenefitRow(benefitsContainer, '');
+    });
+
+    const noteLabel = document.createElement('label');
+    noteLabel.textContent = 'Note (smaller text below the benefits, e.g. tier-maintenance conditions)';
+    const noteInput = document.createElement('textarea');
+    noteInput.className = 'membership-note';
+    noteInput.value = card.note || '';
+
+    const ctaRow = document.createElement('div');
+    ctaRow.className = 'row';
+    const ctaLabelInput = document.createElement('input');
+    ctaLabelInput.type = 'text';
+    ctaLabelInput.className = 'membership-cta-label';
+    ctaLabelInput.placeholder = 'Button text, e.g. สมัครเลย';
+    ctaLabelInput.value = card.cta_label || 'สมัครเลย';
+    const ctaUrlInput = document.createElement('input');
+    ctaUrlInput.type = 'text';
+    ctaUrlInput.className = 'membership-cta-url';
+    ctaUrlInput.placeholder = 'Button link, e.g. https://24care.shop/my-account/';
+    ctaUrlInput.value = card.cta_url || '';
+    ctaRow.appendChild(ctaLabelInput);
+    ctaRow.appendChild(ctaUrlInput);
+
+    fields.appendChild(imageLabel);
+    fields.appendChild(imageInner);
+    fields.appendChild(headingLabel);
+    fields.appendChild(headingInput);
+    fields.appendChild(benefitsLabel);
+    fields.appendChild(benefitsContainer);
+    fields.appendChild(addBenefitBtn);
+    fields.appendChild(noteLabel);
+    fields.appendChild(noteInput);
+    fields.appendChild(ctaRow);
+
+    return {
+      el: fields,
+      serialize: function(){
+        const benefits = Array.from(benefitsContainer.querySelectorAll('.membership-benefit'))
+          .map(function(input){ return input.value.trim(); })
+          .filter(Boolean);
+        return {
+          image: imageInput.value.trim(),
+          heading: headingInput.value.trim(),
+          benefits: benefits,
+          note: noteInput.value.trim(),
+          cta_label: ctaLabelInput.value.trim() || 'สมัครเลย',
+          cta_url: ctaUrlInput.value.trim()
+        };
+      }
+    };
+  }
+
+  function addMembershipCardRow(card){
+    const row = document.createElement('div');
+    row.className = 'topic-row';
+
+    const built = buildMembershipCardFields(card);
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'remove-btn';
+    remove.textContent = '✕';
+    remove.addEventListener('click', function(){ row.remove(); });
+
+    row.appendChild(built.el);
+    row.appendChild(remove);
+    row._serialize = built.serialize;
+    membershipCardRows.appendChild(row);
+  }
+
+  function membershipCardValues(){
+    return Array.from(membershipCardRows.children).map(function(row){
+      const v = row._serialize();
+      return v.image ? v : null;
+    }).filter(Boolean);
+  }
+
   // ---- greeting rows: either a text line or a picture (by URL) ----
   function addGreetingRow(type, value){
     const row = document.createElement('div');
@@ -567,6 +937,8 @@
     syncLogoPreview(dotLogoUrl, dotLogoPreview);
     greetingRows.innerHTML = '';
     topicRows.innerHTML = '';
+    quickShortcutRows.innerHTML = '';
+    membershipCardRows.innerHTML = '';
     (cfg.greeting_lines || []).forEach(line => addGreetingRow(line.type === 'image' ? 'image' : 'text', line.content));
     (cfg.topics || []).forEach(function(topic){
       // Back-compat: older configs stored topics as plain strings.
@@ -576,6 +948,12 @@
         const images = topic.images || (topic.image ? [topic.image] : []);
         addTopicRow(topic.label, topic.answer, topic.color || cfg.chip_color, images, topic.text_color || cfg.chip_text_color, topic.children || []);
       }
+    });
+    (cfg.quick_shortcuts || []).forEach(function(shortcut){
+      addQuickShortcutRow(shortcut.label, shortcut.brands || []);
+    });
+    (cfg.membership_cards || []).forEach(function(card){
+      addMembershipCardRow(card);
     });
   }
 
@@ -816,11 +1194,13 @@
       loginView.style.display = 'none';
       editorView.style.display = 'block';
       productsView.style.display = 'block';
+      membershipView.style.display = 'block';
       feedbackView.style.display = 'block';
     }catch(e){
       loginView.style.display = 'block';
       editorView.style.display = 'none';
       productsView.style.display = 'none';
+      membershipView.style.display = 'none';
       feedbackView.style.display = 'none';
     }
   }
@@ -851,6 +1231,7 @@
     await fetch('/admin/logout', { method:'POST', credentials:'same-origin' }).catch(()=>{});
     editorView.style.display = 'none';
     productsView.style.display = 'none';
+    membershipView.style.display = 'none';
     feedbackView.style.display = 'none';
     loginView.style.display = 'block';
   });
@@ -864,16 +1245,28 @@
   addTopic.addEventListener('click', function(){
     addTopicRow('', '', chipColor.value, [], chipTextColor.value, []);
   });
+  addQuickShortcut.addEventListener('click', function(){
+    addQuickShortcutRow('', []);
+  });
+  addMembershipCard.addEventListener('click', function(){
+    addMembershipCardRow({});
+  });
 
-  saveBtn.addEventListener('click', async function(){
-    saveMsg.className = 'msg';
+  // Shared by both "Save changes" (top of page) and "Save changes" in the
+  // Membership cards section below -- /admin/config always overwrites the
+  // *whole* config, so both buttons send the same full payload regardless
+  // of which section's fields the admin actually touched.
+  async function saveWidgetConfig(msgEl){
+    msgEl.className = 'msg';
     const payload = {
       fab_logo_url: fabLogoUrl.value.trim(),
       dot_logo_url: dotLogoUrl.value.trim(),
       greeting_lines: greetingValues(),
       topics: topicValues(),
       chip_color: chipColor.value,
-      chip_text_color: chipTextColor.value
+      chip_text_color: chipTextColor.value,
+      quick_shortcuts: quickShortcutValues(),
+      membership_cards: membershipCardValues()
     };
     try{
       const r = await fetch('/admin/config', {
@@ -883,13 +1276,16 @@
         body: JSON.stringify(payload)
       });
       if(!r.ok) throw new Error('save failed');
-      saveMsg.textContent = 'Saved.';
-      saveMsg.classList.add('show', 'ok');
+      msgEl.textContent = 'Saved.';
+      msgEl.classList.add('show', 'ok');
     }catch(e){
-      saveMsg.textContent = 'Could not save -- please try again.';
-      saveMsg.classList.add('show', 'err');
+      msgEl.textContent = 'Could not save -- please try again.';
+      msgEl.classList.add('show', 'err');
     }
-  });
+  }
+
+  saveBtn.addEventListener('click', function(){ saveWidgetConfig(saveMsg); });
+  saveMembershipBtn.addEventListener('click', function(){ saveWidgetConfig(saveMembershipMsg); });
 
   // If a valid session cookie already exists, skip straight to the editor.
   showEditor();

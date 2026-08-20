@@ -145,10 +145,43 @@
 }
 #qvira-chat-widget .chip-images::-webkit-scrollbar{display:none;}
 #qvira-chat-widget .chip-image{
-  scroll-snap-align:start;flex:0 0 160px;width:160px !important;height:160px !important;
-  border-radius:12px;object-fit:cover !important;display:block;background:#F3F1EC;
+  scroll-snap-align:start;flex:0 0 160px;width:160px !important;height:auto !important;
+  border-radius:12px;object-fit:contain !important;display:block;background:#F3F1EC;
 }
-#qvira-chat-widget .chip-images-wrap .card-nav{top:67px;}
+#qvira-chat-widget .chip-images-wrap .card-nav{top:50%;transform:translateY(-50%);}
+/* pictures wired to a membership card (see §11b) -- clickable to open the lightbox */
+#qvira-chat-widget .chip-image.has-card,
+#qvira-chat-widget .msg.bot.img-msg img.has-card{cursor:pointer;}
+
+/* review/product videos: same swipeable-row pattern, sized for a Facebook
+   Reel embed (portrait 267x476, matches Facebook's own plugin defaults) */
+#qvira-chat-widget .review-videos-wrap{position:relative;margin:2px 0;max-width:100%;}
+#qvira-chat-widget .review-videos{
+  display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;
+  padding:2px 4px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+}
+#qvira-chat-widget .review-videos::-webkit-scrollbar{display:none;}
+#qvira-chat-widget .review-video{
+  scroll-snap-align:start;flex:0 0 267px;width:267px !important;height:476px !important;
+  border-radius:12px;border:0;display:block;background:#F3F1EC;
+}
+#qvira-chat-widget .review-videos-wrap .card-nav{top:50%;transform:translateY(-50%);}
+
+/* persistent shortcut row above the composer (e.g. "review"/"products") --
+   separate from .chips: always visible, not part of the scrollable message
+   history */
+#qvira-chat-widget .quick-shortcuts{
+  display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;
+  border-top:1px solid var(--brand-tint-2);background:#fff;flex-shrink:0;
+}
+#qvira-chat-widget .quick-shortcuts:empty{display:none;padding:0;border-top:0;}
+#qvira-chat-widget .quick-shortcut{
+  background:linear-gradient(120deg,var(--brand),var(--brand-deep));border:0;border-radius:999px;
+  padding:7px 16px;font-size:12.5px;font-weight:700;font-family:var(--font);
+  color:#fff;cursor:pointer;transition:filter .15s ease;
+}
+#qvira-chat-widget .quick-shortcut:hover{filter:brightness(1.05);}
+#qvira-chat-widget .quick-shortcut:focus-visible{outline:2px solid var(--brand-deep);outline-offset:2px;}
 
 /* ---- §6 · quick-reply chips */
 #qvira-chat-widget .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 4px;}
@@ -237,11 +270,60 @@
 #qvira-chat-widget .modal .continue:hover{background:#ececec;}
 #qvira-chat-widget .modal button:focus-visible{outline:3px solid var(--brand);outline-offset:2px;}
 
+/* ---- §11b · membership card lightbox
+   A direct child of #qvira-chat-widget (a SIBLING of .panel, not nested
+   inside it) so position:fixed here resolves against the real viewport --
+   .panel has its own `transform`, which would otherwise turn any
+   position:fixed descendant into one scoped to the panel's own box instead
+   of the page. Being a direct child keeps it in #qvira-chat-widget's CSS
+   variable scope (var(--brand) etc.) while still covering the whole page. */
+#qvira-chat-widget .qvira-lightbox{
+  position:fixed;inset:0;z-index:2147483647;
+  background:rgba(0,0,0,.72);
+  display:none;align-items:center;justify-content:center;padding:32px;
+  overflow-y:auto;
+}
+#qvira-chat-widget .qvira-lightbox.show{display:flex;}
+#qvira-chat-widget .lightbox-close{
+  position:fixed;top:20px;right:20px;width:40px;height:40px;border-radius:50%;
+  background:rgba(255,255,255,.15);border:0;cursor:pointer;color:#fff;
+  font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;
+}
+#qvira-chat-widget .lightbox-close:hover{background:rgba(255,255,255,.28);}
+#qvira-chat-widget .lightbox-close:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+#qvira-chat-widget .lightbox-content{
+  display:flex;flex-direction:column;align-items:center;gap:28px;
+  max-width:920px;width:100%;margin:auto;
+}
+#qvira-chat-widget .lightbox-columns{
+  display:flex;align-items:center;gap:40px;width:100%;
+}
+#qvira-chat-widget .lightbox-info{flex:1;min-width:0;color:#fff;}
+#qvira-chat-widget .lightbox-heading{
+  font-size:19px;font-weight:700;line-height:1.5;white-space:pre-wrap;margin:0 0 16px;
+}
+#qvira-chat-widget .lightbox-benefits{margin:0 0 16px;padding-left:20px;}
+#qvira-chat-widget .lightbox-benefits li{font-size:15px;line-height:1.6;margin-bottom:8px;}
+#qvira-chat-widget .lightbox-note{font-size:13.5px;line-height:1.5;color:rgba(255,255,255,.75);white-space:pre-wrap;}
+#qvira-chat-widget .lightbox-media{flex:0 0 auto;max-width:340px;}
+#qvira-chat-widget .lightbox-image{width:100%;height:auto;display:block;border-radius:16px;}
+#qvira-chat-widget .lightbox-cta{
+  display:inline-block;background:linear-gradient(120deg,var(--brand),var(--brand-deep));
+  color:#fff;text-decoration:none;font-weight:700;font-size:15px;font-family:var(--font);
+  border-radius:999px;padding:14px 40px;text-align:center;
+}
+#qvira-chat-widget .lightbox-cta:hover{filter:brightness(1.05);}
+
 /* ---- §12 · responsive + motion */
 @media (max-width:640px){
   #qvira-chat-widget .panel{right:8px;bottom:var(--qvira-bottom-offset, 8px);width:calc(100vw - 16px);}
   #qvira-chat-widget .fab{right:16px;bottom:var(--qvira-bottom-offset, 16px);}
   #qvira-chat-widget .chat-view{height:min(600px, calc(100vh - 32px));}
+  #qvira-chat-widget .qvira-lightbox{padding:20px;}
+  #qvira-chat-widget .lightbox-close{top:12px;right:12px;}
+  #qvira-chat-widget .lightbox-columns{flex-direction:column;gap:20px;}
+  #qvira-chat-widget .lightbox-media{max-width:220px;}
+  #qvira-chat-widget .lightbox-cta{width:100%;}
 }
 @media (prefers-reduced-motion:reduce){
   #qvira-chat-widget .panel,#qvira-chat-widget .fab{transition:none;}

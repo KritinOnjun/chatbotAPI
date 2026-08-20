@@ -5,7 +5,7 @@ from langchain_chroma import Chroma
 
 from utils import create_prompt_template, format_context
 
-CHAT_MODEL = "gemini-flash-latest"
+CHAT_MODEL = "gemini-2.5-flash"
 EMBED_MODEL = "models/gemini-embedding-001"
 db_path = "./data/chroma_db"
 k = 5

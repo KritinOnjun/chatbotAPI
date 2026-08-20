@@ -37,9 +37,12 @@ import os
 import re
 import threading
 import time
+import traceback
 import uuid
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 
+import anyio
 import nh3
 from fastapi import Cookie, Depends, FastAPI, File, Header, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -59,7 +62,7 @@ from utils import create_prompt_template, format_context, process_image_bytes
 # ---------------------------------------------------------------------------
 # Config -- keep these in sync with chatbot.py
 # ---------------------------------------------------------------------------
-CHAT_MODEL = "gemini-flash-latest"
+CHAT_MODEL = "gemini-2.5-flash"
 EMBED_MODEL = "models/gemini-embedding-001"
 DB_PATH = "./data/chroma_db"
 K = 5
@@ -181,6 +184,11 @@ DEFAULT_WIDGET_CONFIG = {
     "dot_logo_url": "logo.gif",
     "chip_color": "#EAF7F0",
     "chip_text_color": "#1F7A54",
+    "quick_shortcuts": [
+        {"label": "review", "brands": []},
+        {"label": "products", "brands": []},
+    ],
+    "membership_cards": [],
 }
 
 # ---------------------------------------------------------------------------
@@ -189,7 +197,19 @@ DEFAULT_WIDGET_CONFIG = {
 # ---------------------------------------------------------------------------
 print("Loading embeddings, vector DB and LLM ... (first start can take a while)")
 
-llm = ChatGoogleGenerativeAI(model=CHAT_MODEL, temperature=0.3)
+# timeout/max_retries bound how long a single Gemini HTTP attempt can take --
+# but google-genai has its OWN internal retry loop underneath langchain's, so
+# these alone don't cap the total worst case. CHAT_INVOKE_TIMEOUT_SECONDS
+# (used in the /chat handler below) is the hard outer bound regardless of
+# how many attempts happen inside there.
+llm = ChatGoogleGenerativeAI(model=CHAT_MODEL, temperature=0.3, timeout=30, max_retries=3)
+CHAT_INVOKE_TIMEOUT_SECONDS = 55
+# Sized for ~50+ concurrent devices with headroom -- see the anyio limiter
+# bump on the FastAPI app below, which is the OTHER, easy-to-miss cap on
+# concurrent /chat requests (every sync `def` endpoint, not just this pool,
+# shares that one).
+CHAT_CONCURRENCY = 80
+chat_executor = ThreadPoolExecutor(max_workers=CHAT_CONCURRENCY, thread_name_prefix="chat-invoke")
 
 embeddings = GoogleGenerativeAIEmbeddings(model=EMBED_MODEL, task_type="retrieval_query")
 
@@ -393,6 +413,9 @@ def extract_upload_urls(cfg: dict) -> set[str]:
                     for url in child.get("images", []):
                         if url:
                             urls.add(url)
+    for card in cfg.get("membership_cards", []):
+        if isinstance(card, dict) and card.get("image"):
+            urls.add(card["image"])
     return {u for u in urls if u.startswith("/uploads/")}
 
 
@@ -447,6 +470,19 @@ def append_feedback(entry: dict) -> None:
 # FastAPI app
 # ---------------------------------------------------------------------------
 app = FastAPI(title="Q-VIRA / QARE Chatbot API")
+
+
+@app.on_event("startup")
+async def _raise_thread_limiter() -> None:
+    """Every sync `def` endpoint (chat, config, admin/*, ...) runs through
+    Starlette's shared thread pool, which anyio caps at 40 by default -- and
+    /chat occupies one of those threads for its whole Gemini call (up to
+    CHAT_INVOKE_TIMEOUT_SECONDS), not just briefly. Left at the default, that
+    40-thread ceiling -- not chat_executor's own worker count -- is what
+    actually limits how many concurrent /chat requests get processed at all.
+    """
+    anyio.to_thread.current_default_thread_limiter().total_tokens = CHAT_CONCURRENCY
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -514,6 +550,43 @@ class TopicChip(BaseModel):
     children: list[ChildTopicChip] = []  # sub-chips revealed on tap, shown alongside answer/images if both are set
 
 
+class ReviewBrand(BaseModel):
+    """One brand chip shown after tapping a quick-shortcut button (e.g.
+    "review"/"products") -- tapping it plays its videos, Facebook-embed style."""
+    label: str
+    color: str = ""
+    text_color: str = ""
+    videos: list[str] = []  # plain Facebook video/reel URLs, e.g. https://www.facebook.com/reel/<id>
+                             # -- turned into the facebook.com/plugins/video.php embed at render time.
+
+
+class QuickShortcut(BaseModel):
+    """A persistent button shown above the composer (e.g. "review"/
+    "products") -- separate from TopicChip/`topics` above. Each shortcut owns
+    its own brand list, so "review" and "products" can show different videos
+    for the same brand instead of sharing one pool."""
+    label: str
+    brands: list[ReviewBrand] = []
+
+
+def _default_quick_shortcuts() -> list["QuickShortcut"]:
+    return [QuickShortcut(label="review"), QuickShortcut(label="products")]
+
+
+class MembershipCard(BaseModel):
+    """A full-page lightbox shown when a chat image matching `image` is
+    tapped (e.g. one of the "Q-VIRA Family" tier-card pictures) -- covers the
+    whole page, not just the widget panel, with this card's own details and
+    a signup CTA. Matched purely by image URL, so it isn't tied to any one
+    topic -- any chip image whose URL matches `image` becomes clickable."""
+    image: str                    # must match one of a topic's `images` URLs to become clickable
+    heading: str = ""             # title/intro block, shown above the benefits list
+    benefits: list[str] = []      # bullet list, e.g. "Welcome 50 Point"
+    note: str = ""                 # secondary block below the benefits, e.g. tier-maintenance conditions
+    cta_label: str = "สมัครเลย"
+    cta_url: str = ""
+
+
 class WidgetConfig(BaseModel):
     greeting_lines: list[GreetingLine]
     topics: list[TopicChip]
@@ -521,6 +594,8 @@ class WidgetConfig(BaseModel):
     dot_logo_url: str
     chip_color: str = "#EAF7F0"        # default/fallback background color for chips without their own
     chip_text_color: str = "#1F7A54"   # default/fallback text color for chips without their own
+    quick_shortcuts: list[QuickShortcut] = Field(default_factory=_default_quick_shortcuts)
+    membership_cards: list[MembershipCard] = []
 
 
 @app.get("/health")
@@ -715,11 +790,26 @@ def chat(req: ChatRequest):
         context = format_context(docs)
 
         human = HumanMessage(content=message)
-        reply = chain.invoke({
-            "context": context,
-            "chat_history": history,
-            "input": [human],
-        })
+        try:
+            future = chat_executor.submit(chain.invoke, {
+                "context": context,
+                "chat_history": history,
+                "input": [human],
+            })
+            reply = future.result(timeout=CHAT_INVOKE_TIMEOUT_SECONDS)
+        except Exception:
+            # Gemini occasionally returns transient 503s/504s ("high demand"),
+            # and has its own internal retry loop underneath langchain's --
+            # the future.result() timeout above is the hard outer bound
+            # regardless of how many attempts happen inside there, so this
+            # always responds quickly instead of leaving the widget hanging.
+            # (The orphaned Gemini call, if still running, finishes in the
+            # background and its result is simply discarded.)
+            traceback.print_exc()
+            return {
+                "reply": "ขออภัยครับ ระบบ AI กำลังมีผู้ใช้งานหนาแน่น กรุณาลองใหม่อีกครั้งครับ 🙏",
+                "sources": [],
+            }
 
         # Persist this exchange, then trim so we stay inside the context window.
         history.append(human)

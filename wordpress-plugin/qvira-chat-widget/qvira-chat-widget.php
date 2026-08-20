@@ -254,6 +254,8 @@ function qvira_chat_widget_html() {
 
 				<div class="messages" id="qvira-messages" aria-live="polite"></div>
 
+				<div class="quick-shortcuts" id="qvira-quickShortcuts"></div>
+
 				<div class="composer" id="qvira-composer">
 					<input id="qvira-chatInput" type="text" placeholder="Type your message here." autocomplete="off" aria-label="Message">
 					<button class="send-btn" id="qvira-sendBtn" aria-label="Send message">

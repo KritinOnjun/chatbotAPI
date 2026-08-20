@@ -16,7 +16,7 @@
   "topics": [
     {
       "label": "Q-VIRA Affiliate",
-      "answer": "",
+      "answer": "สมัครQ-VIRA AFFILIATEของคุณได้ที่นี่: [click the link here](https://24care.shop/affiliate-login/)",
       "images": [],
       "color": "#3ca371",
       "text_color": "#ffffff",
@@ -24,7 +24,7 @@
     },
     {
       "label": "Q-VIRA Family",
-      "answer": "ดูข้อมูลสมาชิกของคุณได้ที่นี่: [click the link here](https://24care.shop/my-account/)",
+      "answer": "",
       "images": [
         "/uploads/4097dd5bca4a408288d962e40838a225.png",
         "/uploads/f6aa284eceee495d82f0a07f1dd6a2db.png",
@@ -115,5 +115,101 @@
   "fab_logo_url": "/uploads/3f15438535924c518bf8f25b58aa4be7.gif",
   "dot_logo_url": "/uploads/2da6de1f8f5a46cda4c2720f4924014e.gif",
   "chip_color": "#eaf7f0",
-  "chip_text_color": "#1f7a54"
+  "chip_text_color": "#1f7a54",
+  "quick_shortcuts": [
+    {
+      "label": "review",
+      "brands": [
+        {
+          "label": "FLIKX",
+          "color": "#000000",
+          "text_color": "#ffffff",
+          "videos": [
+            "https://www.facebook.com/reel/2184784935587283/",
+            "https://www.facebook.com/reel/2184784935587283/"
+          ]
+        },
+        {
+          "label": "QARE",
+          "color": "#eaf7f0",
+          "text_color": "#1f7a54",
+          "videos": []
+        },
+        {
+          "label": "QARE-PETS",
+          "color": "#eaf7f0",
+          "text_color": "#1f7a54",
+          "videos": []
+        }
+      ]
+    },
+    {
+      "label": "products",
+      "brands": [
+        {
+          "label": "FLIKX",
+          "color": "#000000",
+          "text_color": "#ffffff",
+          "videos": []
+        },
+        {
+          "label": "QARE",
+          "color": "#eaf7f0",
+          "text_color": "#1f7a54",
+          "videos": []
+        },
+        {
+          "label": "QARE-PETS",
+          "color": "#eaf7f0",
+          "text_color": "#1f7a54",
+          "videos": []
+        }
+      ]
+    }
+  ],
+  "membership_cards": [
+    {
+      "image": "/uploads/4097dd5bca4a408288d962e40838a225.png",
+      "heading": "เงื่อนไขเลื่อนระดับสมาชิก\nสมัครสมาชิก = เข้า Tier HYGIENIC MEMBER / SAFE START ทันที ไม่ต้องมียอดซื้อขั้นต่ำ\n\nสิทธิประโยชน์",
+      "benefits": [
+        "Welcome 50 Point",
+        "ของขวัญวันเกิดประจำปี: รับคูปองส่วนลด 10% (สั่งซื้อภายในเดือนเกิด) โบนัสวันเกิด 100 Point | ส่งฟรีเมื่อซื้อครบ 700 บาท สิทธิ์เข้าร่วม Campaign สมาชิก",
+        "สิทธิ์ในการเข้าร่วมแคมเปญพิเศษสำหรับสมาชิก"
+      ],
+      "note": "เงื่อนไขในการรักษาระดับสมาชิก\nHYGIENIC ยอดสะสม ซื้อ ≥ 1 ครั้ง/ปี",
+      "cta_label": "สมัครเลย",
+      "cta_url": "https://24care.shop/my-account/"
+    },
+    {
+      "image": "/uploads/f6aa284eceee495d82f0a07f1dd6a2db.png",
+      "heading": "เงื่อนไข\nWELL-BEING / PREMIUM : GO-CLEAN\n: ยอดซื้อสะสม ฿4,000 ภายใน 12 เดือน\n= สะสมคะแนน 200 Point\n\nสิทธิประโยชน์",
+      "benefits": [
+        "ยอดสะสม 4,000 บาท รับ 200 Point",
+        "ของขวัญวันเกิดประจำปี: รับคูปองส่วนลด 15% (สั่งซื้อภายในเดือนเกิด) ซื้อสินค้ารุ่นใหม่ก่อนใคร | รับโปรโมชั่นเฉพาะสมาชิก | แนะนำเพื่อนรับคะแนนเพิ่ม",
+        "บริการส่งฟรีไม่มีขั้นต่ำ | ภารกิจสะสมคะแนนรายเดือน",
+        "สิทธิ์ Early Access เข้าถึงโปรโมชั่นและสินค้ารุ่นใหม่ก่อนใคร",
+        "สิทธิ์เข้าร่วมกิจกรรม Exclusive ได้ทุกรายการ",
+        "สิทธิ์ในการเข้าร่วมแคมเปญพิเศษสำหรับสมาชิก (Event Voucher)"
+      ],
+      "note": "เงื่อนไขในการรักษาระดับสมาชิก\nWELL-BEING ยอดสะสม ≥ ฿2,000/ปี",
+      "cta_label": "สมัครเลย",
+      "cta_url": "https://24care.shop/my-account/"
+    },
+    {
+      "image": "/uploads/e94268c944c34998bd521bbc9cd545d3.png",
+      "heading": "เงื่อนไข\nLONGEVITY : SIGNATURE / FULL CARE\n: ยอดซื้อสะสม ฿8,000 ภายใน 12 เดือน\n= สะสมคะแนน 400 Point\n\nสิทธิประโยชน์",
+      "benefits": [
+        "ของขวัญวันเกิดประจำปี: รับคูปองส่วนลด 15% | รับ Point เพิ่ม 15% (จากคะแนนเดิมที่มี)",
+        "บริการส่งฟรีไม่มีขั้นต่ำ | สิทธิ์ซื้อสินค้าคอลเลกชันพิเศษ",
+        "สิทธิ์ Early Access เข้าถึงโปรโมชั่นและสินค้ารุ่นใหม่ก่อนใคร",
+        "เข้าร่วมกิจกรรม Exclusive ได้ทุกรายการ",
+        "สิทธิ์ร่วม Workshop / Event พิเศษกับแบรนด์",
+        "สิทธิ์ในการเข้าร่วมแคมเปญพิเศษสำหรับสมาชิก (Event Voucher)",
+        "สิทธิ์รับคะแนนพิเศษในแคมเปญต่าง ๆ"
+      ],
+      "note": "เงื่อนไขในการรักษาระดับสมาชิก\nLONGEVITY ยอดสะสม ≥ ฿4,000/ปี",
+      "cta_label": "สมัครเลย",
+      "cta_url": "https://24care.shop/my-account/"
+    }
+  ]
 }
